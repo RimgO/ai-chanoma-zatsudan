@@ -161,11 +161,11 @@ async function* streamLines(body) {
   }
   if (buf.trim()) yield buf.trim();
 }
-async function* chatAnthropic(system, messages, signal) {
+async function* chatAnthropic(system, messages, signal, maxTokens = 300) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 300, system, messages, stream: true }),
+    body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: maxTokens, system, messages, stream: true }),
   });
   if (!r.ok) throw new Error(`Anthropic API ${r.status}: ${(await r.text()).slice(0, 300)}`);
   for await (const line of streamLines(r.body)) {
@@ -174,10 +174,10 @@ async function* chatAnthropic(system, messages, signal) {
     if (ev.type === 'content_block_delta' && ev.delta?.text) yield ev.delta.text;
   }
 }
-async function* chatOllama(model, system, messages, signal) {
+async function* chatOllama(model, system, messages, signal, extra = {}) {
   const r = await fetch(OLLAMA + '/api/chat', {
     method: 'POST', signal, headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: system }, ...messages], options: { temperature: 0.8, num_predict: 220 } }),
+    body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: system }, ...messages], options: { temperature: 0.8, num_predict: extra.maxTokens || 220 }, ...(extra.json ? { format: 'json' } : {}) }),
   });
   if (!r.ok) throw new Error(`Ollama ${r.status}: ${(await r.text()).slice(0, 300)}`);
   for await (const line of streamLines(r.body)) {
@@ -217,6 +217,56 @@ async function handleChat(req, res) {
     if (!ac.signal.aborted) send({ error: String(e.message || e) });
   }
   res.end();
+}
+
+// ---------- 聞き役モード: 要約と次のネタ ----------
+function digestPrompt(ctx, profile = {}) {
+  const lines = [
+    'あなたは雑談の場に同席し、黙って聞いている聞き役です。声は出しません。聞き取った会話から、要約と次のネタを作ります。',
+    '',
+    '# 出力',
+    'JSON だけを出力する。形は {"summary":"…","topics":[{"title":"…","hook":"…"}]}',
+    '- summary: 「これまでの要約」と「新しく聞き取った発言」を統合した、会話全体の流れ。3〜5文、200字以内。',
+    '- topics: いまの流れから自然に広がる新しいネタを3件。title は15字以内。hook はその場にそのまま投げかけられる一言で40字以内。',
+    '',
+    '# 決まり',
+    '- 聞き取りは話者を区別できない。誰が言ったかは書かない。',
+    '- 音声認識の誤変換があり得る。意味の通らない部分は推測で補わず、要約から外す。',
+    '- すでに出た話の繰り返しはネタにしない。昭和・平成・令和の話題を、相手の世代に合わせて選ぶ。',
+    '- ネタの1件は下の「今日の情報」を絡めてよい。ただし天気と見出しにある内容だけを使い、見出しより細かい中身を作らない。',
+    '- 政治や宗教で対立を煽るネタ、その場の人を評価するネタは出さない。',
+    '',
+    '# 今日の情報',
+    `- 日時: ${ctx.date}(${ctx.wareki}) ${ctx.time}ごろ`,
+  ];
+  if (ctx.weather) { const w = ctx.weather; lines.push(`- ${w.place}の天気: いま${w.now.sky}、${w.now.temp}度。今日は${w.today.sky}、最高${w.today.max}度・最低${w.today.min}度。明日は${w.tomorrow.sky}。`); }
+  if (ctx.news.length) lines.push('- ニュース見出し(詳細は不明):', ...ctx.news.map((t) => `  ・${t}`));
+  if (profile.gen) lines.push(`- 場の中心の世代: ${String(profile.gen).slice(0, 20)}生まれ`);
+  return lines.join('\n');
+}
+async function handleDigest(req, res) {
+  const body = JSON.parse((await readBody(req)).toString() || '{}');
+  const heard = (body.lines || []).slice(-60).map((l) => String(l).slice(0, 400));
+  const prev = String(body.prevSummary || '').slice(0, 1000);
+  if (!heard.length && !prev) return json(res, 400, { error: 'まだ何も聞き取れていません' });
+  const info = await llmInfo();
+  if (!info.provider || !info.model) return json(res, 503, { error: info.hint || 'LLM が設定されていません' });
+  const system = digestPrompt(await context(body.profile?.place), body.profile);
+  const messages = [{ role: 'user', content: `# これまでの要約\n${prev || '(まだなし)'}\n\n# 新しく聞き取った発言\n${heard.map((l) => '- ' + l).join('\n') || '(なし)'}` }];
+  const ac = new AbortController();
+  res.on('close', () => ac.abort());
+  const model = info.provider === 'ollama' && info.models.includes(body.model) ? body.model : info.model;
+  const gen = info.provider === 'anthropic' ? chatAnthropic(system, messages, ac.signal, 700)
+    : chatOllama(model, system, messages, ac.signal, { maxTokens: 700, json: true });
+  let text = '';
+  for await (const t of gen) text += t;
+  let out;
+  try { out = JSON.parse(text.match(/\{[\s\S]*\}/)[0]); } catch { out = { summary: text.trim(), topics: [] }; }
+  json(res, 200, {
+    summary: String(out.summary || '').trim(),
+    topics: (Array.isArray(out.topics) ? out.topics : []).slice(0, 3)
+      .map((t) => ({ title: String(t?.title || '').trim(), hook: String(t?.hook || '').trim() })).filter((t) => t.title || t.hook),
+  });
 }
 
 // ---------- speech.cpp への中継(Origin を外して同一オリジン化) ----------
@@ -276,6 +326,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
+    if (url.pathname === '/api/digest' && req.method === 'POST') return await handleDigest(req, res);
     if (url.pathname.startsWith('/speech/')) return await proxySpeech(req, res, url.pathname.slice('/speech'.length) + url.search);
     const file = path.normalize(path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));
     if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: 'not found' });
