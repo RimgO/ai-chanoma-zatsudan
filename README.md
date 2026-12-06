@@ -31,9 +31,9 @@
 - ZEN-TTS のときは、AIが返事の先頭に付ける声の調子(明るく / 穏やかに / しんみり / すまなそうに)を感情の配合に変えて読み上げる。
 - Moonshine の声は Moonshine 側が再生するため、割り込み時の一時停止と打ち切りは効くが、音量を下げる動作は効かない。
 - Moonshine はマルチスレッドの WASM で、ページに `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` が必要。`server.mjs` は全応答に付けている。Firebase Hosting などに置くときも同じヘッダーを設定する。
-- npm 配布版の Moonshine(0.1.6)は、WASM 内のモデル一覧に日本語ストリーミングが入っていない。このアプリは一覧での読み込みに失敗したら、配布元のモデル置き場を直接指定して読み込む。
+- npm 配布版の Moonshine(0.1.6)の WASM は古く、日本語ストリーミング(Small / Tiny)を読み込めない(モデル一覧になく、直接指定しても `Invalid argument` になる)。現状ブラウザで動く日本語モデルは旧 Base(非ストリーミング)だけで、設定の「Moonshine の大きさ」で選べる。**旧 Base は非商用の Moonshine Community License**なので、商用の公開には使えない。Small / Tiny は、新しい WASM が配布されるか、ソースからビルドすれば使える見込み。
 
-ライセンス: Moonshine はコードとストリーミングモデルが MIT(日本語の旧 Base / Tiny は非商用のため使わない)。ZEN-TTS は改変・再配布・学習利用が禁止で、クレジット表示が必須。このリポジトリには同梱せず、画面右下にクレジットを表示している。詳細は [ZEN-TTS License](https://github.com/zenryokukikai/zen-tts/blob/main/LICENSE.md)。
+ライセンス: Moonshine はコードとストリーミングモデルが MIT。日本語の旧 Base / Tiny は非商用。ZEN-TTS は改変・再配布・学習利用が禁止で、クレジット表示が必須。このリポジトリには同梱せず、画面右下にクレジットを表示している。詳細は [ZEN-TTS License](https://github.com/zenryokukikai/zen-tts/blob/main/LICENSE.md)。
 
 音声合成：ZEN-TTS(https://zenryokukikai.com )
 

@@ -84,8 +84,8 @@ Moonshine(聞き取りと声の選択肢):
 - 聞き取りは `@moonshine-ai/moonshine-wasm` の MicTranscriber を使う。日本語のストリーミングモデル(Small が既定、Tiny を選択可)。行の開始・途中経過・確定のイベントを、割り込み制御の「話し始め・途中の文字・確定」に対応させる。
 - 声としても選べる(`ja_jp`)。再生は Moonshine 側が行うため、一時停止と打ち切りは効くが、音量を下げる動作は効かない。
 - ページに COOP(same-origin)と COEP(require-corp)のヘッダーが必要。中継サーバーは全応答に付ける。
-- npm 配布版 0.1.6 の WASM はモデル一覧に日本語ストリーミングを含まない。一覧での読み込みに失敗したら、配布元のモデル置き場(`download.moonshine.ai/model/{small,tiny}-streaming-ja/`)を直接指定して読み込む。
-- ライセンスは MIT。日本語の旧 Base / Tiny(非ストリーミング)は非商用のため使わない。
+- npm 配布版 0.1.6 の WASM は古く、日本語ストリーミング(Small / Tiny)を読み込めない(実機で `Invalid argument` を確認)。現状ブラウザで動く日本語モデルは旧 Base(非ストリーミング、非商用ライセンス)だけで、設定から明示的に選ぶ。Small / Tiny は新しい WASM の配布かソースからのビルドが前提。
+- コードとストリーミングモデルは MIT。日本語の旧 Base / Tiny は非商用の Moonshine Community License で、商用の公開には使えない。
 
 設定で切り替えられる組み合わせ:
 

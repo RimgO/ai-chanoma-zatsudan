@@ -400,7 +400,8 @@ function connectAsr() {
 async function startMoonshine() {
   note('Moonshine(' + cfg.moonArch + ')を読み込んでいます。初回はモデルを受け取ります。');
   const m = await moonModule();
-  const arch = cfg.moonArch === 'tiny' ? m.ModelArch.TinyStreaming : m.ModelArch.SmallStreaming;
+  const legacy = cfg.moonArch === 'base'; // 旧モデル(非ストリーミング・非商用ライセンス)
+  const arch = legacy ? m.ModelArch.Base : cfg.moonArch === 'tiny' ? m.ModelArch.TinyStreaming : m.ModelArch.SmallStreaming;
   const make = () => new m.MicTranscriber().language('ja').modelArch(arch)
     .audioConstraints({ echoCancellation: true, noiseSuppression: true, autoGainControl: true })
     .addListener({
@@ -411,6 +412,7 @@ async function startMoonshine() {
     });
   let mic = make();
   try { await mic.load(); } catch (e) {
+    if (legacy) throw e;
     // npm 配布版(0.1.6)の WASM は日本語ストリーミングをモデル一覧に持たない。配布元のモデル置き場を直接指定して読み込む。
     note('Moonshine のモデル一覧に日本語ストリーミングがないため、配布元から直接読み込みます。');
     try { mic.close(); } catch {}
@@ -418,8 +420,14 @@ async function startMoonshine() {
     const single = await fetch(base + 'frontend.ort', { method: 'HEAD' }).then((r) => r.ok, () => false);
     const names = ['encoder.ort', 'adapter.ort', 'cross_kv.ort', 'decoder_kv.ort', 'streaming_config.json', 'tokenizer.bin',
       ...(single ? ['frontend.ort'] : ['frontend.model.ort', 'frontend.weights.ort'])];
-    const t = await m.Transcriber.loadFromUrls(Object.fromEntries(names.map((n) => [n, base + n])),
-      { modelArch: arch, options: { max_tokens_per_second: '13' } });
+    let t;
+    try {
+      t = await m.Transcriber.loadFromUrls(Object.fromEntries(names.map((n) => [n, base + n])),
+        { modelArch: arch, options: { max_tokens_per_second: '13' } });
+    } catch (e2) {
+      throw new Error('配布版の Moonshine(npm 0.1.6)は日本語ストリーミングモデルを読み込めません(' + (e2.message || e2) + '、frontend は' + (single ? '単一' : '分割') +
+        '形式)。設定の「Moonshine の大きさ」で Base(旧モデル)を選ぶと動く見込みです。旧モデルは非商用ライセンスです。');
+    }
     mic = make().useTranscriber(t);
   }
   await mic.start();
