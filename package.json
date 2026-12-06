@@ -1,0 +1,15 @@
+{
+  "name": "ai-chanoma-zatsudan",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "茶の間 — 雑談スペシャリスト音声対話アプリ",
+  "scripts": {
+    "start": "node server.mjs",
+    "vendor": "node scripts/vendor-zen-tts.mjs",
+    "postinstall": "node scripts/vendor-zen-tts.mjs"
+  },
+  "dependencies": {
+    "zen-tts": "github:zenryokukikai/zen-tts#v1.4.0"
+  }
+}

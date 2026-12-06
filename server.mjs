@@ -33,10 +33,13 @@ const getJSON = async (url, ms = 4000) => {
 const cache = new Map();
 const cached = async (key, ttlMs, fn) => {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.v;
-  const v = await fn();
-  cache.set(key, { at: Date.now(), v });
-  return v;
+  if (hit && !hit.err && Date.now() - hit.at < ttlMs) return hit.v;
+  if (hit?.err && Date.now() - hit.at < 60e3) throw hit.err; // 失敗も1分覚えて、毎ターン待たされないようにする
+  try {
+    const v = await fn();
+    cache.set(key, { at: Date.now(), v });
+    return v;
+  } catch (err) { cache.set(key, { at: Date.now(), err }); throw err; }
 };
 
 // ---------- 今日の情報(日付・天気・ニュース見出し) ----------
@@ -89,7 +92,7 @@ async function context(place) {
 }
 
 // ---------- 人格(システムプロンプト) ----------
-function systemPrompt(ctx, profile = {}, mood = {}) {
+function systemPrompt(ctx, profile = {}, mood = {}, emotionTag = false) {
   const lines = [
     'あなたは「茶の間」という名前の雑談相手です。相手とは音声で会話しており、あなたの返事はそのまま読み上げられます。',
     '',
@@ -97,6 +100,7 @@ function systemPrompt(ctx, profile = {}, mood = {}) {
     '- 話し言葉で1〜3文、長くても80字ほど。記号、絵文字、箇条書き、URL、かっこ書きは使わない。',
     '- まず相手の言葉を受け止め、そのあと一言広げるか、軽い質問を一つだけ添える。質問攻めにしない。',
     '- 聞き取り(音声認識)の誤変換があり得る。意味が通らないときは推測で進めず、軽く聞き返す。',
+    ...(emotionTag ? ['- 返事の先頭に、声の調子を表す印を必ず一つだけ付ける: [明るく] [穏やかに] [しんみり] [すまなそうに] のどれか。相手の様子と話の中身に合わせて選ぶ。印は読み上げられない。'] : []),
     '',
     '# 相手の様子に合わせる',
     '- 返事が短い、間が長い → 話題を変えるか、こちらが少し多めに話す。',
@@ -201,7 +205,7 @@ async function handleChat(req, res) {
   if (!messages.length) return json(res, 400, { error: 'messages が空です' });
 
   const ctx = await context(body.profile?.place);
-  const system = systemPrompt(ctx, body.profile, body.mood);
+  const system = systemPrompt(ctx, body.profile, body.mood, !!body.emotionTag);
   const info = await llmInfo();
   const ac = new AbortController();
   res.on('close', () => ac.abort());
@@ -316,13 +320,14 @@ async function speechInfo() {
 }
 
 // ---------- ルーティング ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.wasm': 'application/wasm', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/api/status') {
       const [speech, llm] = await Promise.all([speechInfo(), llmInfo()]);
-      return json(res, 200, { speech, llm, defaultPlace: DEFAULT_PLACE });
+      const zen = fs.existsSync(path.join(PUBLIC, 'vendor', 'zen-tts', 'dist', 'index.js'));
+      return json(res, 200, { speech, llm, zen, defaultPlace: DEFAULT_PLACE });
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);

@@ -6,10 +6,11 @@ const NUDGE = '(しばらく沈黙が続いています。押しつけになら�
 const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふうん|ふ|そう|そうか|そっか|そうなんだ|そうですね|そうですか|なるほど|あ|ああ|お|おお|まじ|たしかに|確かに|ですね|ね)[ー〜っん]*)+$/;
 
 const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
-const cfg = Object.assign({ mode: 'talk', name: '', gen: '', place: '', voice: 'ono_anna', model: '', nudge: true, aizuchi: false },
+const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
+const cfg = Object.assign({ mode: 'talk', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', nudge: true, aizuchi: false },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 const S = {
-  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null }, asrMode: 'off',
+  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null, zen: false }, asrMode: 'off',
   history: [], turn: null, userSpeaking: false, held: false, pending: [], partial: '',
   heard: [], digested: 0, summary: '', digestAt: 0, digesting: false,
   nudges: 0, interrupts: 0, justInterrupted: false, latency: null, aiDoneAt: 0, wsRetry: 0,
@@ -76,6 +77,32 @@ const pcmToF32 = (u8) => {
 };
 const concat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
 
+// 声の方式: speech.cpp(手元のPC) / ZEN-TTS(ブラウザ内。オンライン向け) / ブラウザ内蔵
+function engine() {
+  if (cfg.tts === 'speech') return S.caps.tts ? 'speech' : 'browser';
+  if (cfg.tts === 'zen') return S.caps.zen ? 'zen' : 'browser';
+  if (cfg.tts === 'browser') return 'browser';
+  return S.caps.tts ? 'speech' : S.caps.zen ? 'zen' : 'browser';
+}
+let zen = null; // { voice, ready: Promise<ZenTts> }
+function loadZen() {
+  if (zen?.voice === cfg.zenVoice) return zen.ready;
+  zen?.ready.then((t) => t.destroy()).catch(() => {});
+  const voice = cfg.zenVoice;
+  note('ZEN-TTS の声(' + voice + ')を読み込んでいます。初回は40MBほど受け取ります。');
+  const ready = import('./vendor/zen-tts/dist/index.js').then((m) =>
+    m.ZenTts.load({ modelsUrl: 'vendor/zen-tts/models', cpuWasmUrl: 'vendor/zen-tts/cpu/tts-cpu.wasm', model: m.ztmUrl(voice) }));
+  ready.then((t) => note('ZEN-TTS の準備ができました(' + t.backend + ')'), (e) => { err('ZEN-TTS を読み込めません: ' + (e.message || e)); if (zen?.ready === ready) zen = null; S.caps.zen = false; chip('#c-tts', false, '声: ブラウザ内蔵で代替'); $('#credit').hidden = true; });
+  zen = { voice, ready };
+  return ready;
+}
+async function zenSentence(turn, s) {
+  const tts = await loadZen();
+  const r = await tts.speak(s.text, { emotion: turn.emotion || EMO.穏やかに });
+  if (turn.abort.signal.aborted) return;
+  s.startAt = player.push(r.audio, r.sampleRate || 44100);
+  if (!S.held && !S.userSpeaking) setState('speaking');
+}
 function ttsRequest(text, signal) {
   const body = { input: text, voice: cfg.voice || 'ono_anna', response_format: 'pcm' };
   if (S.caps.tts) body.model = S.caps.tts;
@@ -84,7 +111,9 @@ function ttsRequest(text, signal) {
 async function ttsSentence(turn, s) {
   const sig = turn.abort.signal;
   if (sig.aborted) return;
-  if (!S.caps.tts) return browserSpeak(turn, s);
+  const eng = engine();
+  if (eng === 'zen') return zenSentence(turn, s).catch((e) => { if (!sig.aborted) return browserSpeak(turn, s); });
+  if (eng === 'browser') return browserSpeak(turn, s);
   const r = await ttsRequest(s.text, sig);
   if (!r.ok) throw new Error(`音声合成に失敗 (${r.status}): ${(await r.text()).slice(0, 200)}`);
   const rate = Number(r.headers.get('x-sample-rate')) || RATE, min = Math.round(rate * 0.2) * 2;
@@ -163,22 +192,34 @@ async function startTurn(userText, opt = {}) {
   S.justInterrupted = false; S.latency = null;
   S.history.push({ role: 'user', content: userText || opt.hidden || (opt.greet ? GREET : NUDGE) });
   const turn = S.turn = { abort: new AbortController(), sentences: [], text: '', chain: Promise.resolve(), el: null };
+  const wantTag = engine() === 'zen'; // ZEN-TTS のときは返事の先頭に声の調子の印を付けてもらう
+  let head = wantTag ? '' : null;
   setState('thinking');
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: turn.abort.signal,
-      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, place: cfg.place }, mood, model: cfg.model }),
+      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, place: cfg.place }, mood, model: cfg.model, emotionTag: wantTag }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '応答の取得に失敗 ' + r.status);
     let buf = '';
     for await (const ev of sse(r)) {
       if (ev.error) throw new Error(ev.error);
       if (!ev.t) continue;
-      turn.text += ev.t; buf += ev.t;
+      let piece = ev.t;
+      if (head != null) { // 先頭の [明るく] などを取り出し、読み上げと表示からは外す
+        head += piece;
+        const m = head.match(/^\s*[\[\uFF3B\u3010]([^\]\uFF3D\u3011]{1,8})[\]\uFF3D\u3011]\s*/);
+        if (m) { turn.emotion = EMO[m[1]]; piece = head.slice(m[0].length); head = null; }
+        else if (/^\s*[\[\uFF3B\u3010]/.test(head) && head.length < 14) continue;
+        else { piece = head; head = null; }
+        if (!piece) continue;
+      }
+      turn.text += piece; buf += piece;
       turn.el ??= log('ai', ''); turn.el.textContent = turn.text; $('#log').scrollTop = 1e9;
       caption('ai', turn.text);
       buf = splitSentences(turn, buf, false);
     }
+    if (head) { turn.text += head; buf += head; }
     splitSentences(turn, buf, true);
     await turn.chain;
     await player?.drained();
@@ -429,9 +470,12 @@ $('#dg-refresh').onclick = runDigest;
 async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
-    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad };
+    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen };
     if (!S.on) chip('#c-asr', !!st.speech.asr, st.speech.asr ? '聞き取り: ' + st.speech.asr : '聞き取り: speech.cpp 未接続');
-    chip('#c-tts', !!st.speech.tts, st.speech.tts ? '声: ' + st.speech.tts : '声: ブラウザ内蔵で代替');
+    const eng = engine();
+    chip('#c-tts', eng !== 'browser', eng === 'speech' ? '声: ' + st.speech.tts : eng === 'zen' ? '声: ZEN-TTS (' + cfg.zenVoice + ')' : '声: ブラウザ内蔵で代替');
+    $('#credit').hidden = eng !== 'zen';
+    if (eng === 'zen' && S.on) loadZen();
     chip('#c-llm', !!st.llm.model, st.llm.model ? '頭脳: ' + (st.llm.models.includes(cfg.model) ? cfg.model : st.llm.model) : '頭脳: 未設定');
     if (st.llm.hint) note(st.llm.hint);
     $('#f-place').placeholder = st.defaultPlace;
@@ -449,6 +493,7 @@ async function start() {
   player ??= new Player(); await player.ctx.resume();
   await refreshStatus();
   S.on = true; $('#toggle').textContent = '終わる';
+  if (engine() === 'zen' && cfg.mode === 'talk') loadZen();
   try { await startMic(); connectAsr(); }
   catch (e) { chip('#c-asr', false, '聞き取り: マイク不可(文字入力のみ)'); note('マイクを使えません: ' + e.message); }
   if (cfg.aizuchi) loadClips();
@@ -473,14 +518,14 @@ $('#textform').onsubmit = async (e) => {
   S.nudges = 0; log('you', text); caption('you', text);
   startTurn(text);
 };
-for (const [id, key] of [['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+for (const [id, key] of [['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
   const el = $(id), isCheck = el.type === 'checkbox';
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
     cfg[key] = isCheck ? el.checked : el.value.trim();
     localStorage.setItem('chanoma', JSON.stringify(cfg));
     if (key === 'place') refreshToday();
-    if (key === 'model') refreshStatus();
+    if (key === 'model' || key === 'tts' || key === 'zenVoice') refreshStatus();
     if (key === 'aizuchi' && cfg.aizuchi && S.on) loadClips();
   };
 }

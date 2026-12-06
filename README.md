@@ -11,6 +11,22 @@
 
 画面左上で切り替える。聞き役から話し相手に戻すと、聞いていた内容を踏まえてAIが会話に加わる。
 
+## 声の方式
+
+| 方式 | 動く場所 | 向き |
+| --- | --- | --- |
+| speech.cpp | 手元のPC(別プロセス) | ローカル利用。聞き取りも同じプロセスで担当 |
+| [ZEN-TTS](https://github.com/zenryokukikai/zen-tts) | ブラウザ内(WebGPU / WASM) | オンライン公開。音声合成のサーバーが要らない |
+| ブラウザ内蔵 | ブラウザ | 上の2つが使えないときの代替 |
+
+設定画面の「声の方式」で選ぶ。「自動」は speech.cpp → ZEN-TTS → ブラウザ内蔵の順。
+ZEN-TTS のときは、AIが返事の先頭に付ける声の調子(明るく / 穏やかに / しんみり / すまなそうに)を感情の配合に変えて読み上げる。
+
+ZEN-TTS を使うには `npm install` を実行する(`public/vendor/zen-tts/` に実行ファイルが置かれる。声のモデルは初回利用時に配布元の CDN から約40MB取得)。
+ZEN-TTS は改変・再配布・学習利用が禁止で、利用時はクレジット表示が必須。このリポジトリには同梱せず、画面右下にクレジットを表示している。詳細は [ZEN-TTS License](https://github.com/zenryokukikai/zen-tts/blob/main/LICENSE.md)。
+
+音声合成：ZEN-TTS(https://zenryokukikai.com )
+
 ## 起動
 
 Node.js 20 以降が必要です。追加パッケージはありません。
@@ -25,6 +41,7 @@ ollama serve                         # 既定。入っているモデルの先�
 export ANTHROPIC_API_KEY=...         # 設定すると Anthropic API を優先(既定 claude-haiku-5-5)
 
 # 3) アプリ
+npm install                          # 任意。ZEN-TTS を使う場合のみ
 node server.mjs                      # → http://127.0.0.1:5173 を Chrome で開く
 ```
 
