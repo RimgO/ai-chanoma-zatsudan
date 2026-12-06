@@ -221,6 +221,7 @@ async function startTurn(userText, opt = {}) {
   const wantTag = engine() === 'zen'; // ZEN-TTS のときは返事の先頭に声の調子の印を付けてもらう
   let head = wantTag ? '' : null;
   setState('thinking');
+  const t0 = performance.now(); let first = 0;
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: turn.abort.signal,
@@ -231,6 +232,7 @@ async function startTurn(userText, opt = {}) {
     for await (const ev of sse(r)) {
       if (ev.error) throw new Error(ev.error);
       if (!ev.t) continue;
+      first ||= performance.now() - t0;
       let piece = ev.t;
       if (head != null) { // 先頭の [明るく] などを取り出し、読み上げと表示からは外す
         head += piece;
@@ -250,7 +252,8 @@ async function startTurn(userText, opt = {}) {
     await turn.chain;
     await player?.drained();
     if (S.turn !== turn) return;
-    if (turn.text.trim()) S.history.push({ role: 'assistant', content: turn.text.trim() });
+    if (turn.text.trim()) { S.history.push({ role: 'assistant', content: turn.text.trim() }); note(`返事が出るまで ${(first / 1000).toFixed(1)}秒`); }
+    else err('返事が空でした。設定の「頭脳」を別のモデルに変えてみてください。');
     S.turn = null; S.held = false;
     setState(S.on ? 'listening' : 'idle');
     S.aiDoneAt = performance.now();
@@ -550,6 +553,9 @@ async function refreshStatus() {
     $('#f-model').replaceChildren(...st.llm.models.map((m) => new Option(m, m, false, m === cfg.model)));
   } catch (e) { err('サーバーに接続できません: ' + e.message); }
 }
+function warmLlm() { // モデルを先にメモリへ載せる
+  fetch('/api/warmup?model=' + encodeURIComponent(cfg.model)).then((r) => r.json()).then((d) => { if (d.ok && d.ms > 3000) note(`頭脳(${d.model})の読み込みに ${(d.ms / 1000).toFixed(0)}秒かかりました`); }).catch(() => {});
+}
 async function refreshToday() {
   try {
     const c = await (await fetch('/api/context?place=' + encodeURIComponent(cfg.place))).json();
@@ -596,9 +602,10 @@ for (const [id, key] of [['#f-asr', 'asr'], ['#f-moon', 'moonArch'], ['#f-tts', 
     localStorage.setItem('chanoma', JSON.stringify(cfg));
     if (key === 'place') refreshToday();
     if (key === 'model' || key === 'tts' || key === 'zenVoice') refreshStatus();
+    if (key === 'model') warmLlm();
     if (key === 'asr' || key === 'moonArch') { if (S.on) note('聞き取りの方式は、いったん「終わる」を押してから始め直すと切り替わります。'); else refreshStatus(); }
     if (key === 'aizuchi' && cfg.aizuchi && S.on) loadClips();
   };
 }
 setMode(cfg.mode, true);
-refreshStatus(); refreshToday();
+refreshStatus().then(warmLlm); refreshToday();

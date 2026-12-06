@@ -179,16 +179,33 @@ async function* chatAnthropic(system, messages, signal, maxTokens = 300) {
   }
 }
 async function* chatOllama(model, system, messages, signal, extra = {}) {
-  const r = await fetch(OLLAMA + '/api/chat', {
-    method: 'POST', signal, headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: system }, ...messages], options: { temperature: 0.8, num_predict: extra.maxTokens || 220 }, ...(extra.json ? { format: 'json' } : {}) }),
-  });
-  if (!r.ok) throw new Error(`Ollama ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  // think:false … 考え込む型のモデル(qwen3.5 など)は、放っておくと思考だけで出力枠を使い切り、返事が空になる
+  const payload = { model, stream: true, think: false, keep_alive: '30m', messages: [{ role: 'system', content: system }, ...messages],
+    options: { temperature: 0.8, num_predict: extra.maxTokens || 220 }, ...(extra.json ? { format: 'json' } : {}) };
+  const post = (body) => fetch(OLLAMA + '/api/chat', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  let r = await post(payload);
+  if (!r.ok) {
+    const msg = (await r.text()).slice(0, 300);
+    if (!/think/i.test(msg)) throw new Error(`Ollama ${r.status}: ${msg}`);
+    delete payload.think; // think を受け付けない古い Ollama / モデル
+    r = await post(payload);
+    if (!r.ok) throw new Error(`Ollama ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  }
   for await (const line of streamLines(r.body)) {
     let ev; try { ev = JSON.parse(line); } catch { continue; }
     if (ev.error) throw new Error('Ollama: ' + ev.error);
     if (ev.message?.content) yield ev.message.content;
   }
+}
+// モデルをあらかじめメモリに載せておく(最初の返事が遅くなるのを避ける)
+async function warmup(model) {
+  const info = await llmInfo();
+  if (info.provider !== 'ollama' || !info.model) return { ok: false };
+  const m = info.models.includes(model) ? model : info.model;
+  const t = Date.now();
+  await fetch(OLLAMA + '/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: m, keep_alive: '30m' }), signal: AbortSignal.timeout(120000) }).then((r) => r.text());
+  return { ok: true, model: m, ms: Date.now() - t };
 }
 
 async function handleChat(req, res) {
@@ -336,6 +353,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
     if (url.pathname === '/api/digest' && req.method === 'POST') return await handleDigest(req, res);
+    if (url.pathname === '/api/warmup') return json(res, 200, await warmup(url.searchParams.get('model')).catch((e) => ({ ok: false, error: String(e.message || e) })));
     if (url.pathname.startsWith('/speech/')) return await proxySpeech(req, res, url.pathname.slice('/speech'.length) + url.search);
     const file = path.normalize(path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));
     if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: 'not found' });
