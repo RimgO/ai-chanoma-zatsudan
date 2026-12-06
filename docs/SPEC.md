@@ -79,12 +79,20 @@ ZEN-TTS のライセンス上の扱い:
 - 改変しない。リポジトリに同梱せず、`npm install` 時に取得して `public/vendor/zen-tts/` に写す。
 - 再配布、他のモデルの学習・蒸留・評価への利用はしない。
 
-オンライン構成で残る決定事項:
+Moonshine(聞き取りと声の選択肢):
+
+- 聞き取りは `@moonshine-ai/moonshine-wasm` の MicTranscriber を使う。日本語のストリーミングモデル(Small が既定、Tiny を選択可)。行の開始・途中経過・確定のイベントを、割り込み制御の「話し始め・途中の文字・確定」に対応させる。
+- 声としても選べる(`ja_jp`)。再生は Moonshine 側が行うため、一時停止と打ち切りは効くが、音量を下げる動作は効かない。
+- ページに COOP(same-origin)と COEP(require-corp)のヘッダーが必要。中継サーバーは全応答に付ける。
+- npm 配布版 0.1.6 の WASM はモデル一覧に日本語ストリーミングを含まない。一覧での読み込みに失敗したら、配布元のモデル置き場(`download.moonshine.ai/model/{small,tiny}-streaming-ja/`)を直接指定して読み込む。
+- ライセンスは MIT。日本語の旧 Base / Tiny(非ストリーミング)は非商用のため使わない。
+
+設定で切り替えられる組み合わせ:
 
 | 役割 | 手元 | オンライン |
 | --- | --- | --- |
-| 声 | speech.cpp | ZEN-TTS(決定) |
-| 聞き取り | speech.cpp | 未決定。speech.cpp はクラウドから届かない |
+| 聞き取り | speech.cpp | Moonshine |
+| 声 | speech.cpp | ZEN-TTS または Moonshine |
 | LLM | Ollama | Anthropic API などを中継サーバー経由で呼ぶ |
 | 中継サーバー | `node server.mjs` | Cloud Functions か App Hosting(Blaze プラン) |
 
@@ -167,6 +175,7 @@ MVPのコードは、speech.cpp と Ollama の代わりに模擬サーバーを�
 
 - [ ] realtime の `session.update` の書式が speech.cpp に通るか(通らない場合は発話ごとの認識方式へ自動で切り替わる)
 - [ ] 声の名前 `ono_anna` が qwen3-tts-0.6b で使えるか(設定画面で変更可)
+- [ ] Moonshine の実際の聞き取りと声(模擬モジュールで流れは確認。モデルの配布元に開発環境から届かず未確認。直接読み込みのファイル構成も未確認)
 - [ ] ZEN-TTS の実際の合成(模擬モジュールで流れは確認。声のモデルの CDN に開発環境から届かず未確認)
 - [ ] 天気(Open-Meteo)とニュース(RSS)の取得
 - [ ] スピーカー利用時に、AIの声を相手の声と誤検出しないか

@@ -6,10 +6,11 @@
   "description": "茶の間 — 雑談スペシャリスト音声対話アプリ",
   "scripts": {
     "start": "node server.mjs",
-    "vendor": "node scripts/vendor-zen-tts.mjs",
-    "postinstall": "node scripts/vendor-zen-tts.mjs"
+    "vendor": "node scripts/vendor.mjs",
+    "postinstall": "node scripts/vendor.mjs"
   },
   "dependencies": {
+    "@moonshine-ai/moonshine-wasm": "^0.1.6",
     "zen-tts": "github:zenryokukikai/zen-tts#v1.4.0"
   }
 }

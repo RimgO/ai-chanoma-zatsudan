@@ -11,19 +11,27 @@
 
 画面左上で切り替える。聞き役から話し相手に戻すと、聞いていた内容を踏まえてAIが会話に加わる。
 
-## 声の方式
+## 聞き取りと声の方式
 
-| 方式 | 動く場所 | 向き |
-| --- | --- | --- |
-| speech.cpp | 手元のPC(別プロセス) | ローカル利用。聞き取りも同じプロセスで担当 |
-| [ZEN-TTS](https://github.com/zenryokukikai/zen-tts) | ブラウザ内(WebGPU / WASM) | オンライン公開。音声合成のサーバーが要らない |
-| ブラウザ内蔵 | ブラウザ | 上の2つが使えないときの代替 |
+設定画面で、聞き取りと声をそれぞれ切り替えられる。
 
-設定画面の「声の方式」で選ぶ。「自動」は speech.cpp → ZEN-TTS → ブラウザ内蔵の順。
-ZEN-TTS のときは、AIが返事の先頭に付ける声の調子(明るく / 穏やかに / しんみり / すまなそうに)を感情の配合に変えて読み上げる。
+| 役割 | 方式 | 動く場所 | 向き |
+| --- | --- | --- | --- |
+| 聞き取り | speech.cpp | 手元のPC(別プロセス) | ローカル利用 |
+| 聞き取り | [Moonshine](https://github.com/moonshine-ai/moonshine) | ブラウザ内(WASM) | オンライン公開。音声が端末の外に出ない |
+| 声 | speech.cpp | 手元のPC(別プロセス) | ローカル利用 |
+| 声 | [ZEN-TTS](https://github.com/zenryokukikai/zen-tts) | ブラウザ内(WebGPU / WASM) | オンライン公開。日本語専用、感情を混ぜられる |
+| 声 | Moonshine | ブラウザ内(WASM) | オンライン公開。多言語対応 |
+| 声 | ブラウザ内蔵 | ブラウザ | 上が使えないときの代替 |
 
-ZEN-TTS を使うには `npm install` を実行する(`public/vendor/zen-tts/` に実行ファイルが置かれる。声のモデルは初回利用時に配布元の CDN から約40MB取得)。
-ZEN-TTS は改変・再配布・学習利用が禁止で、利用時はクレジット表示が必須。このリポジトリには同梱せず、画面右下にクレジットを表示している。詳細は [ZEN-TTS License](https://github.com/zenryokukikai/zen-tts/blob/main/LICENSE.md)。
+- 「自動」は、聞き取りが speech.cpp → Moonshine、声が speech.cpp → ZEN-TTS → Moonshine → ブラウザ内蔵の順。
+- ブラウザ内の方式を使うには `npm install` を実行する(`public/vendor/` に実行ファイルが置かれる。モデルは初回利用時に各配布元から取得)。
+- ZEN-TTS のときは、AIが返事の先頭に付ける声の調子(明るく / 穏やかに / しんみり / すまなそうに)を感情の配合に変えて読み上げる。
+- Moonshine の声は Moonshine 側が再生するため、割り込み時の一時停止と打ち切りは効くが、音量を下げる動作は効かない。
+- Moonshine はマルチスレッドの WASM で、ページに `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` が必要。`server.mjs` は全応答に付けている。Firebase Hosting などに置くときも同じヘッダーを設定する。
+- npm 配布版の Moonshine(0.1.6)は、WASM 内のモデル一覧に日本語ストリーミングが入っていない。このアプリは一覧での読み込みに失敗したら、配布元のモデル置き場を直接指定して読み込む。
+
+ライセンス: Moonshine はコードとストリーミングモデルが MIT(日本語の旧 Base / Tiny は非商用のため使わない)。ZEN-TTS は改変・再配布・学習利用が禁止で、クレジット表示が必須。このリポジトリには同梱せず、画面右下にクレジットを表示している。詳細は [ZEN-TTS License](https://github.com/zenryokukikai/zen-tts/blob/main/LICENSE.md)。
 
 音声合成：ZEN-TTS(https://zenryokukikai.com )
 
@@ -41,7 +49,7 @@ ollama serve                         # 既定。入っているモデルの先�
 export ANTHROPIC_API_KEY=...         # 設定すると Anthropic API を優先(既定 claude-haiku-5-5)
 
 # 3) アプリ
-npm install                          # 任意。ZEN-TTS を使う場合のみ
+npm install                          # 任意。ブラウザ内の方式(Moonshine / ZEN-TTS)を使う場合のみ
 node server.mjs                      # → http://127.0.0.1:5173 を Chrome で開く
 ```
 

@@ -7,10 +7,10 @@ const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふう�
 
 const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
 const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
-const cfg = Object.assign({ mode: 'talk', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', nudge: true, aizuchi: false },
+const cfg = Object.assign({ mode: 'talk', asr: 'auto', moonArch: 'small', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', nudge: true, aizuchi: false },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 const S = {
-  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null, zen: false }, asrMode: 'off',
+  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null, zen: false, moon: false }, asrMode: 'off',
   history: [], turn: null, userSpeaking: false, held: false, pending: [], partial: '',
   heard: [], digested: 0, summary: '', digestAt: 0, digesting: false,
   nudges: 0, interrupts: 0, justInterrupted: false, latency: null, aiDoneAt: 0, wsRetry: 0,
@@ -81,8 +81,33 @@ const concat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(
 function engine() {
   if (cfg.tts === 'speech') return S.caps.tts ? 'speech' : 'browser';
   if (cfg.tts === 'zen') return S.caps.zen ? 'zen' : 'browser';
+  if (cfg.tts === 'moonshine') return S.caps.moon ? 'moonshine' : 'browser';
   if (cfg.tts === 'browser') return 'browser';
-  return S.caps.tts ? 'speech' : S.caps.zen ? 'zen' : 'browser';
+  return S.caps.tts ? 'speech' : S.caps.zen ? 'zen' : S.caps.moon ? 'moonshine' : 'browser';
+}
+function asrEngine() {
+  if (cfg.asr === 'speech') return S.caps.asr ? 'speech' : 'off';
+  if (cfg.asr === 'moonshine') return S.caps.moon ? 'moonshine' : 'off';
+  return S.caps.asr ? 'speech' : S.caps.moon ? 'moonshine' : 'off';
+}
+const moonModule = () => import('./vendor/moonshine/dist/index.js');
+
+// Moonshine の声: 再生は Moonshine 側が行う(一時停止と打ち切りは効く。音量を下げる操作は効かない)
+let moonTts = null, moonTtsInst = null;
+function loadMoonTts() {
+  if (moonTts) return moonTts;
+  note('Moonshine の声を読み込んでいます。初回はモデルを受け取ります。');
+  const ready = moonModule().then(async (m) => { const t = new m.TextToSpeech().language('ja_jp').audioContext(player.ctx); await t.load(); return t; });
+  ready.then((t) => { moonTtsInst = t; note('Moonshine の声の準備ができました'); },
+    (e) => { err('Moonshine の声を読み込めません: ' + (e.message || e)); moonTts = null; S.caps.moonTtsFailed = true; refreshStatus(); });
+  return (moonTts = ready);
+}
+async function moonSentence(turn, s) {
+  const sig = turn.abort.signal, tts = await loadMoonTts();
+  if (sig.aborted) return;
+  s.started = true; s.startAt = 0;
+  if (!S.held && !S.userSpeaking) setState('speaking');
+  await Promise.race([tts.say(s.text), new Promise((ok) => sig.addEventListener('abort', () => { tts.stop(); ok(); }, { once: true }))]);
 }
 let zen = null; // { voice, ready: Promise<ZenTts> }
 function loadZen() {
@@ -113,6 +138,7 @@ async function ttsSentence(turn, s) {
   if (sig.aborted) return;
   const eng = engine();
   if (eng === 'zen') return zenSentence(turn, s).catch((e) => { if (!sig.aborted) return browserSpeak(turn, s); });
+  if (eng === 'moonshine') return moonSentence(turn, s).catch((e) => { if (!sig.aborted) return browserSpeak(turn, s); });
   if (eng === 'browser') return browserSpeak(turn, s);
   const r = await ttsRequest(s.text, sig);
   if (!r.ok) throw new Error(`音声合成に失敗 (${r.status}): ${(await r.text()).slice(0, 200)}`);
@@ -144,10 +170,10 @@ function browserSpeak(turn, s) { // speech.cpp がないときの代替(ブラ�
   });
 }
 const out = {
-  busy: () => player?.busy || window.speechSynthesis?.speaking,
+  busy: () => player?.busy || window.speechSynthesis?.speaking || !!moonTtsInst?.isTalking,
   pause: () => { player?.pause(); window.speechSynthesis?.pause(); },
   resume: () => { player?.resume(); window.speechSynthesis?.resume(); },
-  stop: () => { player?.stop(); window.speechSynthesis?.cancel(); },
+  stop: () => { player?.stop(); window.speechSynthesis?.cancel(); try { moonTtsInst?.stop(); } catch {} },
 };
 
 // ---------- 1ターン(考える → 文ごとに話す) ----------
@@ -370,6 +396,39 @@ function connectAsr() {
   };
 }
 
+// ---------- 聞き取り C: Moonshine(ブラウザ内。マイクの取り込みと発話の区切りも Moonshine が行う) ----------
+async function startMoonshine() {
+  note('Moonshine(' + cfg.moonArch + ')を読み込んでいます。初回はモデルを受け取ります。');
+  const m = await moonModule();
+  const arch = cfg.moonArch === 'tiny' ? m.ModelArch.TinyStreaming : m.ModelArch.SmallStreaming;
+  const make = () => new m.MicTranscriber().language('ja').modelArch(arch)
+    .audioConstraints({ echoCancellation: true, noiseSuppression: true, autoGainControl: true })
+    .addListener({
+      onLineStarted: () => onUserSpeechStart(),
+      onLineTextChanged: (e) => { S.partial = e.line.text || ''; if (S.partial) caption('you', S.partial, true); },
+      onLineCompleted: (e) => { onUserSpeechStop(); onUserUtterance(e.line.text); },
+      onError: (e) => err('聞き取り(Moonshine): ' + (e.error?.message || e.error || e)),
+    });
+  let mic = make();
+  try { await mic.load(); } catch (e) {
+    // npm 配布版(0.1.6)の WASM は日本語ストリーミングをモデル一覧に持たない。配布元のモデル置き場を直接指定して読み込む。
+    note('Moonshine のモデル一覧に日本語ストリーミングがないため、配布元から直接読み込みます。');
+    try { mic.close(); } catch {}
+    const base = `https://download.moonshine.ai/model/${cfg.moonArch === 'tiny' ? 'tiny' : 'small'}-streaming-ja/quantized_26_08_23/`;
+    const single = await fetch(base + 'frontend.ort', { method: 'HEAD' }).then((r) => r.ok, () => false);
+    const names = ['encoder.ort', 'adapter.ort', 'cross_kv.ort', 'decoder_kv.ort', 'streaming_config.json', 'tokenizer.bin',
+      ...(single ? ['frontend.ort'] : ['frontend.model.ort', 'frontend.weights.ort'])];
+    const t = await m.Transcriber.loadFromUrls(Object.fromEntries(names.map((n) => [n, base + n])),
+      { modelArch: arch, options: { max_tokens_per_second: '13' } });
+    mic = make().useTranscriber(t);
+  }
+  await mic.start();
+  if (!S.on) { await mic.stop(); mic.close(); return; }
+  S.moonMic = mic; S.asrMode = 'moonshine';
+  chip('#c-asr', true, '聞き取り: Moonshine ' + cfg.moonArch + ' (常時)');
+  note('Moonshine の準備ができました');
+}
+
 // ---------- 聞き取り B: ブラウザ側で発話を切り出して HTTP で認識(代替経路) ----------
 const vad = { floor: 0.004, on: false, hot: 0, cold: 0, pre: [], chunks: [], voiced: 0 };
 function useHttpAsr(why) {
@@ -470,10 +529,11 @@ $('#dg-refresh').onclick = runDigest;
 async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
-    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen };
-    if (!S.on) chip('#c-asr', !!st.speech.asr, st.speech.asr ? '聞き取り: ' + st.speech.asr : '聞き取り: speech.cpp 未接続');
+    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, moon: !!st.moonshine && self.crossOriginIsolated && !S.caps.moonTtsFailed, moonTtsFailed: S.caps.moonTtsFailed };
+    const ae = asrEngine();
+    if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'moonshine' ? '聞き取り: Moonshine ' + cfg.moonArch : '聞き取り: なし(文字入力のみ)');
     const eng = engine();
-    chip('#c-tts', eng !== 'browser', eng === 'speech' ? '声: ' + st.speech.tts : eng === 'zen' ? '声: ZEN-TTS (' + cfg.zenVoice + ')' : '声: ブラウザ内蔵で代替');
+    chip('#c-tts', eng !== 'browser', eng === 'speech' ? '声: ' + st.speech.tts : eng === 'zen' ? '声: ZEN-TTS (' + cfg.zenVoice + ')' : eng === 'moonshine' ? '声: Moonshine' : '声: ブラウザ内蔵で代替');
     $('#credit').hidden = eng !== 'zen';
     if (eng === 'zen' && S.on) loadZen();
     chip('#c-llm', !!st.llm.model, st.llm.model ? '頭脳: ' + (st.llm.models.includes(cfg.model) ? cfg.model : st.llm.model) : '頭脳: 未設定');
@@ -494,8 +554,9 @@ async function start() {
   await refreshStatus();
   S.on = true; $('#toggle').textContent = '終わる';
   if (engine() === 'zen' && cfg.mode === 'talk') loadZen();
-  try { await startMic(); connectAsr(); }
-  catch (e) { chip('#c-asr', false, '聞き取り: マイク不可(文字入力のみ)'); note('マイクを使えません: ' + e.message); }
+  if (engine() === 'moonshine' && cfg.mode === 'talk') loadMoonTts().catch(() => {});
+  try { if (asrEngine() === 'moonshine') await startMoonshine(); else { await startMic(); connectAsr(); } }
+  catch (e) { chip('#c-asr', false, '聞き取り: 使えません(文字入力のみ)'); note('聞き取りを始められません: ' + (e.message || e)); }
   if (cfg.aizuchi) loadClips();
   if (cfg.mode === 'talk') startTurn(null, { greet: true }); else setState('listening');
 }
@@ -505,6 +566,7 @@ function stop() {
   if (cfg.mode === 'listen' && S.heard.length > S.digested) runDigest();
   interrupt(); S.asrMode = 'off'; S.ws?.close(); S.pending = []; S.userSpeaking = false;
   mic?.stream.getTracks().forEach((t) => t.stop()); mic?.ctx.close(); mic = null;
+  if (S.moonMic) { const mm = S.moonMic; S.moonMic = null; Promise.resolve(mm.stop()).catch(() => {}).then(() => mm.close()); }
   setState('idle'); refreshStatus();
 }
 $('#toggle').onclick = () => (S.on ? stop() : start());
@@ -518,7 +580,7 @@ $('#textform').onsubmit = async (e) => {
   S.nudges = 0; log('you', text); caption('you', text);
   startTurn(text);
 };
-for (const [id, key] of [['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+for (const [id, key] of [['#f-asr', 'asr'], ['#f-moon', 'moonArch'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
   const el = $(id), isCheck = el.type === 'checkbox';
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
@@ -526,6 +588,7 @@ for (const [id, key] of [['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 
     localStorage.setItem('chanoma', JSON.stringify(cfg));
     if (key === 'place') refreshToday();
     if (key === 'model' || key === 'tts' || key === 'zenVoice') refreshStatus();
+    if (key === 'asr' || key === 'moonArch') { if (S.on) note('聞き取りの方式は、いったん「終わる」を押してから始め直すと切り替わります。'); else refreshStatus(); }
     if (key === 'aizuchi' && cfg.aizuchi && S.on) loadClips();
   };
 }

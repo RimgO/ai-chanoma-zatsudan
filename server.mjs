@@ -320,14 +320,18 @@ async function speechInfo() {
 }
 
 // ---------- ルーティング ----------
-const MIME = { '.wasm': 'application/wasm', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const server = http.createServer(async (req, res) => {
+  // Moonshine(マルチスレッドの WASM)は cross-origin isolated なページでだけ動く
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/api/status') {
       const [speech, llm] = await Promise.all([speechInfo(), llmInfo()]);
       const zen = fs.existsSync(path.join(PUBLIC, 'vendor', 'zen-tts', 'dist', 'index.js'));
-      return json(res, 200, { speech, llm, zen, defaultPlace: DEFAULT_PLACE });
+      const moonshine = fs.existsSync(path.join(PUBLIC, 'vendor', 'moonshine', 'dist', 'index.js'));
+      return json(res, 200, { speech, llm, zen, moonshine, defaultPlace: DEFAULT_PLACE });
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
