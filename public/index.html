@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>茶の間 — 雑談スペシャリスト</title>
+<style>
+  :root {
+    --paper: #f4efe4; --paper-2: #ebe4d4; --ink: #2b2620; --ink-2: #6f6557; --line: #d8cebb;
+    --ai: #2f4a63; --you: #a8432b; --ok: #4d7a52; --warn: #b07a1e;
+    --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    --sans: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #1d1a16; --paper-2: #27231d; --ink: #ece4d4; --ink-2: #a39884; --line: #3a342b; --ai: #9dbcd8; --you: #e08b72; --ok: #8fbf93; --warn: #e0b060; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--sans); display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+  main { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; padding: 20px 28px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { font-family: var(--serif); font-size: 26px; letter-spacing: .18em; margin: 0; font-weight: 600; }
+  .today { color: var(--ink-2); font-size: 13px; }
+  .chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11.5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink-2); white-space: nowrap; }
+  .chip.ok { color: var(--ok); border-color: currentColor; } .chip.ng { color: var(--warn); border-color: currentColor; }
+
+  .stage { display: grid; place-items: center; align-content: center; gap: 26px; }
+  .orb { --lv: 0; width: 220px; height: 220px; border-radius: 50%; position: relative; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, var(--paper), var(--paper-2)); border: 1px solid var(--line); transition: border-color .3s; }
+  .orb::before, .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0; }
+  .orb .state { font-family: var(--serif); font-size: 20px; letter-spacing: .2em; }
+  .orb .sub { position: absolute; bottom: 52px; font-size: 11.5px; color: var(--ink-2); }
+  .orb[data-s="idle"] { color: var(--ink-2); }
+  .orb[data-s="listening"] { color: var(--you); border-color: var(--you); }
+  .orb[data-s="listening"]::before { opacity: calc(.15 + var(--lv) * .85); transform: scale(calc(1.04 + var(--lv) * .22)); transition: transform .1s, opacity .1s; }
+  .orb[data-s="thinking"] { color: var(--ink-2); }
+  .orb[data-s="thinking"]::before { opacity: .5; border-style: dashed; animation: spin 6s linear infinite; transform: scale(1.06); }
+  .orb[data-s="speaking"] { color: var(--ai); border-color: var(--ai); }
+  .orb[data-s="speaking"]::before { animation: ripple 1.8s ease-out infinite; }
+  .orb[data-s="speaking"]::after { animation: ripple 1.8s ease-out .9s infinite; }
+  .orb[data-s="held"] { color: var(--warn); border-color: var(--warn); }
+  @keyframes ripple { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(1.35); } }
+  @keyframes spin { to { transform: scale(1.06) rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .orb::before, .orb::after { animation: none !important; } }
+
+  .caption { min-height: 5.2em; max-width: 620px; text-align: center; font-family: var(--serif); font-size: 21px; line-height: 1.7; }
+  .caption .who { display: block; font-family: var(--sans); font-size: 11.5px; letter-spacing: .1em; color: var(--ink-2); }
+  .caption.you { color: var(--you); } .caption.ai { color: var(--ai); } .caption .partial { opacity: .55; }
+
+  .controls { display: flex; gap: 10px; align-items: center; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 10px 16px; }
+  button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); padding: 12px 26px; font-family: var(--serif); letter-spacing: .15em; font-size: 16px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+  form { display: flex; gap: 8px; flex: 1; }
+  input, select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; min-width: 0; }
+  form input { flex: 1; }
+
+  aside { border-left: 1px solid var(--line); background: var(--paper-2); display: grid; grid-template-rows: auto 1fr; height: 100vh; position: sticky; top: 0; }
+  details { border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  .grid { display: grid; grid-template-columns: 84px 1fr; gap: 8px 10px; align-items: center; margin-top: 12px; font-size: 13px; }
+  .grid label.check { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+  .hint { grid-column: 1 / -1; font-size: 11.5px; color: var(--ink-2); line-height: 1.6; margin: 0; }
+  #log { overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 1.65; }
+  .msg { padding-left: 10px; border-left: 2px solid var(--line); }
+  .msg.you { border-color: var(--you); } .msg.ai { border-color: var(--ai); }
+  .msg.cut::after { content: " ― 遮られた"; color: var(--ink-2); font-size: 11.5px; }
+  .msg.note { color: var(--ink-2); font-size: 12px; border-left-style: dotted; }
+  .msg.err { color: var(--warn); border-color: var(--warn); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 860px) { body { grid-template-columns: 1fr; } aside { height: auto; position: static; border-left: 0; border-top: 1px solid var(--line); } #log { max-height: 50vh; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>茶の間</h1>
+    <span class="today" id="today"></span>
+    <div class="chips">
+      <span class="chip" id="c-asr">聞き取り: 確認中</span>
+      <span class="chip" id="c-tts">声: 確認中</span>
+      <span class="chip" id="c-llm">頭脳: 確認中</span>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="orb" id="orb" data-s="idle" role="status" aria-live="polite">
+      <span class="state" id="state">お休み中</span>
+      <span class="sub" id="sub"></span>
+    </div>
+    <p class="caption" id="caption"><span class="who">&nbsp;</span>「話しはじめる」を押すと、こちらから声をかけます。</p>
+  </section>
+
+  <div class="controls">
+    <button class="primary" id="toggle">話しはじめる</button>
+    <form id="textform">
+      <input id="text" placeholder="文字で話しかける(マイクなしでも使えます)" autocomplete="off">
+      <button>送る</button>
+    </form>
+  </div>
+</main>
+
+<aside>
+  <details id="settings">
+    <summary>設定</summary>
+    <div class="grid">
+      <label for="f-name">呼び名</label><input id="f-name" placeholder="例: りんさん">
+      <label for="f-gen">世代</label>
+      <select id="f-gen">
+        <option value="">指定しない</option>
+        <option>1940年代</option><option>1950年代</option><option>1960年代</option><option>1970年代</option>
+        <option>1980年代</option><option>1990年代</option><option>2000年代</option>
+      </select>
+      <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
+      <label for="f-voice">声</label><input id="f-voice" placeholder="ono_anna">
+      <label for="f-model">頭脳</label><select id="f-model"></select>
+      <label class="check"><input type="checkbox" id="f-nudge"> 沈黙が続いたら話題を振る</label>
+      <label class="check"><input type="checkbox" id="f-aizuchi"> 話の途中に相づちを打つ(実験的)</label>
+      <p class="hint">スピーカーの音をマイクが拾うと、自分の声で話を止めてしまいます。イヤホンの利用をおすすめします。</p>
+    </div>
+  </details>
+  <div id="log" aria-label="会話の記録"></div>
+</aside>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,427 @@
+// 茶の間 — ブラウザ側。常時聞き取り + 割り込み + 逐次合成で全二重のふるまいを作る。
+const $ = (s) => document.querySelector(s);
+const RATE = 24000; // speech.cpp の realtime が受け付けるサンプルレート
+const GREET = '(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)';
+const NUDGE = '(しばらく沈黙が続いています。押しつけにならないよう、軽い話題を一つだけ振ってください)';
+const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふうん|ふ|そう|そうか|そっか|そうなんだ|そうですね|そうですか|なるほど|あ|ああ|お|おお|まじ|たしかに|確かに|ですね|ね)[ー〜っん]*)+$/;
+
+const cfg = Object.assign({ name: '', gen: '', place: '', voice: 'ono_anna', model: '', nudge: true, aizuchi: false },
+  JSON.parse(localStorage.getItem('chanoma') || '{}'));
+const S = {
+  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null }, asrMode: 'off',
+  history: [], turn: null, userSpeaking: false, held: false, pending: [], partial: '',
+  nudges: 0, interrupts: 0, justInterrupted: false, latency: null, aiDoneAt: 0, wsRetry: 0,
+};
+let player = null, mic = null, clips = [];
+
+// ---------- 表示 ----------
+const LABEL = { idle: 'お休み中', listening: '聞いています', thinking: '考え中', speaking: '話しています', held: 'どうぞ' };
+function setState(s) {
+  S.state = s;
+  $('#orb').dataset.s = s;
+  $('#state').textContent = LABEL[s];
+}
+function caption(who, text, partial) {
+  const el = $('#caption');
+  el.className = 'caption ' + who;
+  el.innerHTML = '';
+  const w = document.createElement('span'); w.className = 'who'; w.textContent = who === 'you' ? 'あなた' : '茶の間';
+  const t = document.createElement('span'); if (partial) t.className = 'partial'; t.textContent = text.slice(-140);
+  el.append(w, t);
+}
+function log(cls, text) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + cls; el.textContent = text;
+  $('#log').append(el); $('#log').scrollTop = 1e9;
+  return el;
+}
+const note = (t) => log('note', t);
+const err = (t) => { console.error(t); log('err', String(t)); };
+function chip(id, ok, text) { const c = $(id); c.className = 'chip ' + (ok ? 'ok' : 'ng'); c.textContent = text; }
+
+// ---------- 再生(割り込みで止める・待つ・小さくする) ----------
+class Player {
+  constructor() {
+    this.ctx = new AudioContext();
+    this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+    this.side = this.ctx.createGain(); this.side.gain.value = 0.45; this.side.connect(this.ctx.destination);
+    this.t = 0; this.live = new Set(); this.waiters = [];
+  }
+  push(f32, rate) {
+    const b = this.ctx.createBuffer(1, f32.length, rate); b.copyToChannel(f32, 0);
+    const src = this.ctx.createBufferSource(); src.buffer = b; src.connect(this.gain);
+    const at = Math.max(this.ctx.currentTime + 0.04, this.t);
+    src.start(at); this.t = at + b.duration; this.live.add(src);
+    src.onended = () => { this.live.delete(src); if (!this.live.size) this.flush(); };
+    return at;
+  }
+  flush() { this.waiters.splice(0).forEach((r) => r()); }
+  drained() { return this.live.size ? new Promise((r) => this.waiters.push(r)) : Promise.resolve(); }
+  get busy() { return this.live.size > 0; }
+  stop() {
+    for (const s of this.live) { s.onended = null; try { s.stop(); } catch {} }
+    this.live.clear(); this.t = 0; this.duck(1); this.ctx.resume(); this.flush();
+  }
+  pause() { this.ctx.suspend(); }
+  resume() { this.ctx.resume(); }
+  duck(v) { this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  playClip(buf) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.side); s.start(); }
+}
+const pcmToF32 = (u8) => {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), out = new Float32Array(u8.byteLength >> 1);
+  for (let i = 0; i < out.length; i++) out[i] = dv.getInt16(i * 2, true) / 32768;
+  return out;
+};
+const concat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+
+function ttsRequest(text, signal) {
+  const body = { input: text, voice: cfg.voice || 'ono_anna', response_format: 'pcm' };
+  if (S.caps.tts) body.model = S.caps.tts;
+  return fetch('/speech/v1/audio/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+}
+async function ttsSentence(turn, s) {
+  const sig = turn.abort.signal;
+  if (sig.aborted) return;
+  if (!S.caps.tts) return browserSpeak(turn, s);
+  const r = await ttsRequest(s.text, sig);
+  if (!r.ok) throw new Error(`音声合成に失敗 (${r.status}): ${(await r.text()).slice(0, 200)}`);
+  const rate = Number(r.headers.get('x-sample-rate')) || RATE, min = Math.round(rate * 0.2) * 2;
+  const rd = r.body.getReader();
+  let buf = new Uint8Array(0);
+  const emit = (final) => {
+    const n = final ? buf.length & ~1 : buf.length >= min ? buf.length & ~1 : 0;
+    if (!n || sig.aborted) return;
+    const at = player.push(pcmToF32(buf.subarray(0, n)), rate);
+    buf = buf.slice(n);
+    if (s.startAt == null) { s.startAt = at; if (!S.held && !S.userSpeaking) setState('speaking'); }
+  };
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf = concat(buf, value); emit(false);
+  }
+  emit(true);
+}
+function browserSpeak(turn, s) { // speech.cpp がないときの代替(ブラウザ内蔵の読み上げ)
+  return new Promise((ok) => {
+    if (!('speechSynthesis' in window)) return ok();
+    const u = new SpeechSynthesisUtterance(s.text); u.lang = 'ja-JP';
+    u.onstart = () => { s.startAt = 0; s.started = true; setState('speaking'); };
+    u.onend = u.onerror = () => ok();
+    turn.abort.signal.addEventListener('abort', () => ok());
+    speechSynthesis.speak(u);
+  });
+}
+const out = {
+  busy: () => player?.busy || window.speechSynthesis?.speaking,
+  pause: () => { player?.pause(); window.speechSynthesis?.pause(); },
+  resume: () => { player?.resume(); window.speechSynthesis?.resume(); },
+  stop: () => { player?.stop(); window.speechSynthesis?.cancel(); },
+};
+
+// ---------- 1ターン(考える → 文ごとに話す) ----------
+async function* sse(r) {
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (line.startsWith('data:')) yield JSON.parse(line.slice(5));
+    }
+  }
+}
+const speakable = (t) => t.replace(/[*#`_>~\[\]()\uFF08\uFF09\u300C\u300D]/g, '').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim();
+function queueSentence(turn, text) {
+  const clean = speakable(text);
+  if (!/[\p{L}\p{N}]/u.test(clean)) return;
+  const s = { text: clean, startAt: null };
+  turn.sentences.push(s);
+  turn.chain = turn.chain.then(() => ttsSentence(turn, s)).catch((e) => { if (!turn.abort.signal.aborted) err(e.message || e); });
+}
+function splitSentences(turn, buf, final) {
+  for (;;) {
+    const m = buf.match(/^[\s\S]*?[\u3002\uFF01\uFF1F!?\n]+/);
+    const cut = m ? m[0].length : buf.length > 70 ? buf.lastIndexOf('、') + 1 : 0;
+    if (!cut) break;
+    queueSentence(turn, buf.slice(0, cut)); buf = buf.slice(cut);
+  }
+  if (final && buf.trim()) { queueSentence(turn, buf); buf = ''; }
+  return buf;
+}
+
+async function startTurn(userText, opt = {}) {
+  if (S.turn) interrupt();
+  clearTimeout(S.nudgeTimer);
+  const mood = { latencySec: S.latency, lastChars: userText ? userText.length : null, interrupts: S.interrupts,
+    justInterrupted: S.justInterrupted, silent: !!opt.nudge };
+  S.justInterrupted = false; S.latency = null;
+  S.history.push(userText ? { role: 'user', content: userText } : { role: 'user', content: opt.greet ? GREET : NUDGE });
+  const turn = S.turn = { abort: new AbortController(), sentences: [], text: '', chain: Promise.resolve(), el: null };
+  setState('thinking');
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: turn.abort.signal,
+      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, place: cfg.place }, mood, model: cfg.model }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '応答の取得に失敗 ' + r.status);
+    let buf = '';
+    for await (const ev of sse(r)) {
+      if (ev.error) throw new Error(ev.error);
+      if (!ev.t) continue;
+      turn.text += ev.t; buf += ev.t;
+      turn.el ??= log('ai', ''); turn.el.textContent = turn.text; $('#log').scrollTop = 1e9;
+      caption('ai', turn.text);
+      buf = splitSentences(turn, buf, false);
+    }
+    splitSentences(turn, buf, true);
+    await turn.chain;
+    await player?.drained();
+    if (S.turn !== turn) return;
+    if (turn.text.trim()) S.history.push({ role: 'assistant', content: turn.text.trim() });
+    S.turn = null; S.held = false;
+    setState(S.on ? 'listening' : 'idle');
+    S.aiDoneAt = performance.now();
+    armNudge();
+  } catch (e) {
+    if (turn.abort.signal.aborted) return;
+    err(e.message || e);
+    if (S.turn === turn) { S.turn = null; setState(S.on ? 'listening' : 'idle'); }
+  }
+}
+
+// 相手が話し始めたら、話し終えたところまでを履歴に残して譲る
+function interrupt() {
+  const t = S.turn; if (!t) return;
+  const now = player ? player.ctx.currentTime : 0;
+  const spoken = t.sentences.filter((s) => s.started || (s.startAt != null && s.startAt <= now)).map((s) => s.text).join('');
+  t.abort.abort(); out.stop();
+  S.turn = null; S.held = false;
+  setState(S.on ? 'listening' : 'idle');
+  if (spoken) {
+    S.history.push({ role: 'assistant', content: spoken + '…(ここで相手が話し始めたので中断)' });
+    if (t.el) { t.el.textContent = spoken; t.el.classList.add('cut'); }
+  } else t.el?.remove();
+}
+function resumeAi() {
+  clearTimeout(S.resumeTimer);
+  if (!S.turn) return;
+  player?.duck(1);
+  if (S.held) { out.resume(); S.held = false; }
+  setState(out.busy() ? 'speaking' : 'thinking');
+}
+function armNudge() {
+  clearTimeout(S.nudgeTimer);
+  if (!S.on || !cfg.nudge || S.nudges >= 2) return;
+  S.nudgeTimer = setTimeout(() => {
+    if (S.on && S.state === 'listening' && !S.userSpeaking && !S.pending.length) { S.nudges++; startTurn(null, { nudge: true }); }
+  }, 18000);
+}
+
+// ---------- 聞き取りイベント(realtime / HTTP 共通) ----------
+function onUserSpeechStart() {
+  S.userSpeaking = true;
+  clearTimeout(S.nudgeTimer); clearTimeout(S.commitTimer); clearTimeout(S.resumeTimer);
+  if (S.state === 'listening' && S.aiDoneAt && S.latency == null) S.latency = Math.round((performance.now() - S.aiDoneAt) / 100) / 10;
+  if (S.turn && out.busy()) { // まず声を下げ、話し続けたら止めて待つ
+    player?.duck(0.25);
+    S.holdTimer = setTimeout(() => { if (S.userSpeaking && S.turn) { out.pause(); S.held = true; setState('held'); } }, 600);
+  }
+  if (cfg.aizuchi && !S.turn) S.aizuchiTimer = setTimeout(aiAizuchi, 3500);
+}
+function onUserSpeechStop() {
+  S.userSpeaking = false;
+  clearTimeout(S.holdTimer); clearTimeout(S.aizuchiTimer);
+  if (S.turn) S.resumeTimer = setTimeout(resumeAi, 5000); // 文字起こしが届かなければ続きを話す
+  if (S.pending.length) S.commitTimer = setTimeout(commitPending, 1500);
+}
+function onUserPartial(delta) { S.partial += delta; caption('you', S.partial, true); }
+function onUserUtterance(raw) {
+  const text = (raw || '').trim(); S.partial = '';
+  if (!text) { resumeAi(); if (S.pending.length) S.commitTimer = setTimeout(commitPending, 500); return; }
+  if (S.turn && AIZUCHI.test(text.replace(/[\u3001\u3002\uFF01\uFF1F!?\s]/g, ''))) { note('相づち「' + text + '」'); resumeAi(); return; }
+  if (S.turn) { interrupt(); S.interrupts++; S.justInterrupted = true; }
+  S.nudges = 0; S.pending.push(text);
+  caption('you', S.pending.join(' '));
+  clearTimeout(S.commitTimer);
+  S.commitTimer = setTimeout(commitPending, 500); // 息継ぎで区切れた発話をまとめる
+}
+function commitPending() {
+  if (S.userSpeaking || !S.pending.length) return;
+  const text = S.pending.splice(0).join(' ');
+  log('you', text);
+  startTurn(text);
+}
+function aiAizuchi() {
+  if (!S.userSpeaking || S.turn || !clips.length) return;
+  player.playClip(clips[Math.floor(Math.random() * clips.length)]);
+  S.aizuchiTimer = setTimeout(aiAizuchi, 5000);
+}
+async function loadClips() {
+  if (!S.caps.tts || clips.length) return;
+  for (const w of ['うん', 'へえ', 'なるほど', 'うんうん']) {
+    try {
+      const r = await ttsRequest(w); if (!r.ok) continue;
+      const f = pcmToF32(new Uint8Array(await r.arrayBuffer())), rate = Number(r.headers.get('x-sample-rate')) || RATE;
+      const b = player.ctx.createBuffer(1, f.length, rate); b.copyToChannel(f, 0); clips.push(b);
+    } catch {}
+  }
+}
+
+// ---------- マイク ----------
+async function startMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  const ctx = new AudioContext({ sampleRate: RATE });
+  await ctx.audioWorklet.addModule('mic-worklet.js');
+  const node = new AudioWorkletNode(ctx, 'mic'), mute = ctx.createGain(); mute.gain.value = 0;
+  ctx.createMediaStreamSource(stream).connect(node); node.connect(mute); mute.connect(ctx.destination);
+  node.port.onmessage = (e) => onMicFrame(ctx.sampleRate === RATE ? e.data : resample(e.data, ctx.sampleRate));
+  mic = { stream, ctx };
+}
+function resample(f, from) {
+  const n = Math.round(f.length * RATE / from), o = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const p = i * from / RATE, a = Math.floor(p), b = Math.min(a + 1, f.length - 1); o[i] = f[a] + (f[b] - f[a]) * (p - a); }
+  return o;
+}
+function onMicFrame(f32) {
+  let sum = 0; for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+  const rms = Math.sqrt(sum / f32.length);
+  $('#orb').style.setProperty('--lv', Math.min(1, rms * 12).toFixed(2));
+  const i16 = new Int16Array(f32.length);
+  for (let i = 0; i < f32.length; i++) i16[i] = Math.max(-1, Math.min(1, f32[i])) * 32767;
+  if (S.asrMode === 'realtime' && S.ws?.readyState === 1) {
+    S.ws.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: btoa(String.fromCharCode(...new Uint8Array(i16.buffer))) }));
+  } else if (S.asrMode === 'http') clientVad(i16, rms);
+}
+
+// ---------- 聞き取り A: realtime(WebSocket + サーバー側の発話検出) ----------
+function connectAsr() {
+  if (!S.caps.asr) { S.asrMode = 'off'; chip('#c-asr', false, '聞き取り: モデルなし(文字入力のみ)'); return; }
+  if (!S.caps.vad) return useHttpAsr('発話検出モデルなし');
+  const ws = S.ws = new WebSocket(`ws://${location.host}/speech/v1/realtime?model=${encodeURIComponent(S.caps.asr)}`);
+  let ready = false;
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'session.update', session: { type: 'transcription', audio: { input: {
+    format: { type: 'audio/pcm', rate: RATE }, transcription: { model: S.caps.asr }, turn_detection: { type: 'server_vad' } } } } }));
+  ws.onmessage = (m) => {
+    const ev = JSON.parse(m.data);
+    switch (ev.type) {
+      case 'session.updated': ready = true; S.wsRetry = 0; S.asrMode = 'realtime'; chip('#c-asr', true, '聞き取り: ' + S.caps.asr + ' (常時)'); break;
+      case 'input_audio_buffer.speech_started': onUserSpeechStart(); break;
+      case 'input_audio_buffer.speech_stopped': onUserSpeechStop(); break;
+      case 'conversation.item.input_audio_transcription.delta': onUserPartial(ev.delta || ''); break;
+      case 'conversation.item.input_audio_transcription.completed': onUserUtterance(ev.transcript); break;
+      case 'conversation.item.input_audio_transcription.failed': onUserUtterance(''); break;
+      case 'error':
+        err('聞き取り(realtime): ' + (ev.error?.message || JSON.stringify(ev)));
+        if (!ready) { S.asrMode = 'http'; ws.close(); useHttpAsr('realtime の設定が通らない'); }
+    }
+  };
+  ws.onclose = () => {
+    if (!S.on || S.asrMode === 'http') return;
+    if (ready && S.wsRetry++ < 5) setTimeout(connectAsr, 1500);
+    else useHttpAsr('realtime に接続できない');
+  };
+}
+
+// ---------- 聞き取り B: ブラウザ側で発話を切り出して HTTP で認識(代替経路) ----------
+const vad = { floor: 0.004, on: false, hot: 0, cold: 0, pre: [], chunks: [], voiced: 0 };
+function useHttpAsr(why) {
+  S.asrMode = 'http';
+  chip('#c-asr', true, '聞き取り: ' + S.caps.asr + ' (発話ごと)');
+  note(`聞き取りを発話ごとの方式に切り替えました(${why})`);
+}
+function clientVad(i16, rms) {
+  const th = Math.max(0.012, vad.floor * 3.5);
+  if (!vad.on) {
+    vad.floor = vad.floor * 0.95 + Math.min(rms, 0.05) * 0.05;
+    vad.pre.push(i16); if (vad.pre.length > 4) vad.pre.shift();
+    vad.hot = rms > th ? vad.hot + 1 : 0;
+    if (vad.hot >= 2) { vad.on = true; vad.chunks = vad.pre.splice(0); vad.voiced = 2; vad.cold = 0; onUserSpeechStart(); }
+    return;
+  }
+  vad.chunks.push(i16);
+  if (rms > th) { vad.voiced++; vad.cold = 0; } else vad.cold++;
+  if (vad.cold >= 7 || vad.chunks.length > 300) {
+    const chunks = vad.chunks, voiced = vad.voiced;
+    vad.on = false; vad.hot = 0; vad.chunks = [];
+    onUserSpeechStop();
+    if (voiced >= 3) transcribe(chunks); else onUserUtterance('');
+  }
+}
+async function transcribe(chunks) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), wav = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o, s) => [...s].forEach((c, i) => wav.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); wav.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true);
+  wav.setUint16(22, 1, true); wav.setUint32(24, RATE, true); wav.setUint32(28, RATE * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true);
+  str(36, 'data'); wav.setUint32(40, n * 2, true);
+  let o = 44; for (const c of chunks) for (const v of c) { wav.setInt16(o, v, true); o += 2; }
+  const fd = new FormData();
+  fd.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav'); fd.append('model', S.caps.asr);
+  try {
+    const r = await fetch('/speech/v1/audio/transcriptions', { method: 'POST', body: fd });
+    if (!r.ok) throw new Error(`聞き取りに失敗 (${r.status}): ${(await r.text()).slice(0, 200)}`);
+    onUserUtterance((await r.json()).text);
+  } catch (e) { err(e.message || e); onUserUtterance(''); }
+}
+
+// ---------- 起動・設定 ----------
+async function refreshStatus() {
+  try {
+    const st = await (await fetch('/api/status')).json();
+    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad };
+    if (!S.on) chip('#c-asr', !!st.speech.asr, st.speech.asr ? '聞き取り: ' + st.speech.asr : '聞き取り: speech.cpp 未接続');
+    chip('#c-tts', !!st.speech.tts, st.speech.tts ? '声: ' + st.speech.tts : '声: ブラウザ内蔵で代替');
+    chip('#c-llm', !!st.llm.model, st.llm.model ? '頭脳: ' + (st.llm.models.includes(cfg.model) ? cfg.model : st.llm.model) : '頭脳: 未設定');
+    if (st.llm.hint) note(st.llm.hint);
+    $('#f-place').placeholder = st.defaultPlace;
+    $('#f-model').replaceChildren(...st.llm.models.map((m) => new Option(m, m, false, m === cfg.model)));
+  } catch (e) { err('サーバーに接続できません: ' + e.message); }
+}
+async function refreshToday() {
+  try {
+    const c = await (await fetch('/api/context?place=' + encodeURIComponent(cfg.place))).json();
+    const w = c.weather;
+    $('#today').textContent = `${c.date}(${c.wareki})` + (w ? ` ・ ${w.place} ${w.now.sky} ${w.now.temp}℃` : '');
+  } catch {}
+}
+async function start() {
+  player ??= new Player(); await player.ctx.resume();
+  await refreshStatus();
+  S.on = true; $('#toggle').textContent = '終わる';
+  try { await startMic(); connectAsr(); }
+  catch (e) { chip('#c-asr', false, '聞き取り: マイク不可(文字入力のみ)'); note('マイクを使えません: ' + e.message); }
+  if (cfg.aizuchi) loadClips();
+  startTurn(null, { greet: true });
+}
+function stop() {
+  S.on = false; $('#toggle').textContent = '話しはじめる';
+  for (const t of ['nudgeTimer', 'commitTimer', 'resumeTimer', 'holdTimer', 'aizuchiTimer']) clearTimeout(S[t]);
+  interrupt(); S.asrMode = 'off'; S.ws?.close(); S.pending = []; S.userSpeaking = false;
+  mic?.stream.getTracks().forEach((t) => t.stop()); mic?.ctx.close(); mic = null;
+  setState('idle'); refreshStatus();
+}
+$('#toggle').onclick = () => (S.on ? stop() : start());
+$('#textform').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('#text').value.trim(); if (!text) return;
+  $('#text').value = '';
+  player ??= new Player(); await player.ctx.resume();
+  if (S.turn) { S.interrupts++; S.justInterrupted = true; }
+  S.nudges = 0; log('you', text); caption('you', text);
+  startTurn(text);
+};
+for (const [id, key] of [['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+  const el = $(id), isCheck = el.type === 'checkbox';
+  if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
+  el.onchange = () => {
+    cfg[key] = isCheck ? el.checked : el.value.trim();
+    localStorage.setItem('chanoma', JSON.stringify(cfg));
+    if (key === 'place') refreshToday();
+    if (key === 'model') refreshStatus();
+    if (key === 'aizuchi' && cfg.aizuchi && S.on) loadClips();
+  };
+}
+refreshStatus(); refreshToday();
