@@ -25,7 +25,9 @@
 | 声 | ブラウザ内蔵 | ブラウザ | 上が使えないときの代替 |
 
 - 「自動」は、聞き取りが speech.cpp → Moonshine、声が speech.cpp → ZEN-TTS → Moonshine → ブラウザ内蔵の順。
-- ブラウザ内の方式を使うには `npm install` を実行する(`public/vendor/` に実行ファイルが置かれる。モデルは初回利用時に各配布元から取得)。
+- ブラウザ内の方式は `npm install` と `npm start` で用意される(`public/vendor/` に実行ファイルが置かれる。モデルは初回利用時に各配布元から取得)。取り直すときは `npm run vendor`。
+- ZEN-TTS は npm の依存にしていない(npm 12 は git 依存を既定で拒否するため)。`scripts/vendor.mjs` が配布元のタグを `git clone` してビルドする。`git` が必要。
+- `node server.mjs` だけでも起動できる(その場合、ブラウザ内の方式は用意済みのものだけ使われる)。
 - ZEN-TTS のときは、AIが返事の先頭に付ける声の調子(明るく / 穏やかに / しんみり / すまなそうに)を感情の配合に変えて読み上げる。
 - Moonshine の声は Moonshine 側が再生するため、割り込み時の一時停止と打ち切りは効くが、音量を下げる動作は効かない。
 - Moonshine はマルチスレッドの WASM で、ページに `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` が必要。`server.mjs` は全応答に付けている。Firebase Hosting などに置くときも同じヘッダーを設定する。
@@ -37,7 +39,7 @@
 
 ## 起動
 
-Node.js 20 以降が必要です。追加パッケージはありません。
+Node.js 20 以降が必要です。speech.cpp だけで使うなら `node server.mjs` で動き、追加パッケージは要りません。
 
 ```sh
 # 1) speech.cpp(声・聞き取り・発話検出の3モデルを載せる)
@@ -49,8 +51,8 @@ ollama serve                         # 既定。入っているモデルの先�
 export ANTHROPIC_API_KEY=...         # 設定すると Anthropic API を優先(既定 claude-haiku-5-5)
 
 # 3) アプリ
-npm install                          # 任意。ブラウザ内の方式(Moonshine / ZEN-TTS)を使う場合のみ
-node server.mjs                      # → http://127.0.0.1:5173 を Chrome で開く
+npm install                          # Moonshine とビルド用の typescript を入れる
+npm start                            # 初回は ZEN-TTS を取得・ビルドしてから起動 → http://127.0.0.1:5173 を Chrome で開く
 ```
 
 イヤホン推奨です。スピーカーの音をマイクが拾うと、AIが自分の声で話を止めてしまいます。

@@ -1,21 +1,55 @@
-// ブラウザ内で動く音声エンジンの実行ファイルを public/vendor/ へ写す(改変なし)。npm install の後に自動で走る。
-// - ZEN-TTS(声): 再配布禁止のため、このリポジトリには含めず各自の npm install 時に取得する。
-// - Moonshine(聞き取り・声): MIT。同じ扱いで node_modules から写す。
+// ブラウザ内で動く音声エンジンの実行ファイルを public/vendor/ へ用意する(改変なし)。
+//   npm run vendor            … 取り直す
+//   npm start(prestart)      … まだ無いものだけ用意する
+// - Moonshine(聞き取り・声): MIT。npm レジストリのパッケージ(node_modules)から写す。
+// - ZEN-TTS(声): 再配布禁止のためこのリポジトリには含めない。npm 12 は git 依存を既定で拒否するので、
+//   npm の依存にはせず、ここで配布元のタグを git clone してビルド(tsc)する。
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+const ZEN_TAG = 'v1.4.0';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const vendorDir = path.join(root, 'public', 'vendor');
+const onlyMissing = process.argv.includes('--if-missing');
 const skip = (f) => !/\.(d\.ts|map|c|h)$/.test(f);
-function vendor(label, pkg, name, parts) {
-  const src = path.join(root, 'node_modules', pkg), dst = path.join(root, 'public', 'vendor', name);
-  if (!fs.existsSync(path.join(src, 'dist', 'index.js'))) {
-    console.warn(`[${label}] node_modules/${pkg}/dist が見つかりません(なくても他の方式で動きます)。`);
-    return;
-  }
+const ready = (name) => fs.existsSync(path.join(vendorDir, name, 'dist', 'index.js'));
+function copy(src, name, parts) {
+  const dst = path.join(vendorDir, name);
   fs.rmSync(dst, { recursive: true, force: true });
   for (const part of parts) if (fs.existsSync(path.join(src, part))) fs.cpSync(path.join(src, part), path.join(dst, part), { recursive: true, filter: skip });
-  console.log(`[${label}] public/vendor/${name} を用意しました`);
+  console.log(`[vendor] public/vendor/${name} を用意しました`);
 }
-vendor('zen-tts', 'zen-tts', 'zen-tts', ['dist', 'cpu', path.join('models', 'g2p'), 'LICENSE.md']);
-vendor('moonshine', path.join('@moonshine-ai', 'moonshine-wasm'), 'moonshine', ['dist']);
+
+function moonshine() {
+  if (onlyMissing && ready('moonshine')) return;
+  const src = path.join(root, 'node_modules', '@moonshine-ai', 'moonshine-wasm');
+  if (!fs.existsSync(path.join(src, 'dist', 'index.js'))) return console.warn('[vendor] Moonshine: 先に `npm install` を実行してください(なくても他の方式で動きます)。');
+  copy(src, 'moonshine', ['dist']);
+}
+
+function zenTts() {
+  if (onlyMissing && ready('zen-tts')) return;
+  const tsc = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
+  if (!fs.existsSync(tsc)) return console.warn('[vendor] ZEN-TTS: 先に `npm install` を実行してください(ビルドに typescript を使います)。');
+  const src = path.join(root, '.cache', `zen-tts-${ZEN_TAG}`);
+  try {
+    if (!fs.existsSync(path.join(src, 'package.json'))) {
+      fs.rmSync(src, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(src), { recursive: true });
+      console.log(`[vendor] ZEN-TTS ${ZEN_TAG} を取得しています…`);
+      execFileSync('git', ['clone', '--depth', '1', '--branch', ZEN_TAG, 'https://github.com/zenryokukikai/zen-tts.git', src], { stdio: 'inherit' });
+    }
+    if (!fs.existsSync(path.join(src, 'dist', 'index.js'))) {
+      console.log('[vendor] ZEN-TTS をビルドしています…');
+      execFileSync(process.execPath, [tsc, '-p', path.join(src, 'tsconfig.json')], { stdio: 'inherit' });
+    }
+    copy(src, 'zen-tts', ['dist', 'cpu', path.join('models', 'g2p'), 'LICENSE.md']);
+  } catch (e) {
+    console.warn('[vendor] ZEN-TTS を用意できませんでした(なくても他の方式で動きます): ' + (e.message || e));
+  }
+}
+
+moonshine();
+zenTts();
