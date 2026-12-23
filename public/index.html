@@ -226,7 +226,9 @@
   .sum-badge { margin-left: auto; font-size: 11px; color: var(--ink-2); }
   .sum-badge.ok { color: var(--ok); }
   .grid { display: grid; grid-template-columns: 124px 1fr; gap: 8px 10px; align-items: center; margin-top: 12px; font-size: 13px; }
-  .grid label.check { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+  .grid label.check { grid-column: 1 / -1; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; }
+  .grid label.check input { width: 18px; height: 18px; margin: 0; flex: none; }
+  .grid label.check small { grid-column: 2; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
   .hint { grid-column: 1 / -1; font-size: 11.5px; color: var(--ink-2); line-height: 1.6; margin: 0; }
   .dict-form { display: grid; gap: 7px; margin-top: 10px; font-size: 12.5px; }
   .dict-form input[type="text"], .dict-form input:not([type]) { padding: 7px 9px; font-size: 12.5px; }
@@ -422,9 +424,9 @@
         <option>1980年代</option><option>1990年代</option><option>2000年代</option>
       </select>
       <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
-      <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"> 現在地の天気を使う(位置は約1km単位に丸め、天気の取得だけに使う)</label>
-      <label class="check"><input type="checkbox" id="f-wx"> 天気と時間帯を背景に映す</label>
-      <label class="check" id="gaze-row" hidden><input type="checkbox" id="f-gaze"> カメラで目線と在席を見る(映像は端末の中だけで処理し、保存も送信もしない。30秒いないと聞き役に切り替える)</label>
+      <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"><span>現在地の天気を使う</span><small>位置は約1km単位に丸め、天気の取得だけに使います</small></label>
+      <label class="check"><input type="checkbox" id="f-wx"><span>天気と時間帯を背景に映す</span></label>
+      <label class="check" id="gaze-row" hidden><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small>映像は端末の中だけで処理し、保存も送信もしません。30秒いないと聞き役に切り替えます</small></label>
       <label for="f-asr">聞き取りの方式</label>
       <select id="f-asr">
         <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>
@@ -441,15 +443,15 @@
         <option value="hashiro">ハシロウ(落ち着いた男性)</option><option value="kai">カイ(低音の男性)</option>
       </select>
       <label for="f-model">頭脳</label><select id="f-model"></select>
-      <label class="check"><input type="checkbox" id="f-wait"> AIの話を最後まで聞く(途中で割り込まない)</label>
-      <label class="check"><input type="checkbox" id="f-nudge"> 沈黙が続いたら話題を振る</label>
+      <label class="check"><input type="checkbox" id="f-wait"><span>AIの話を最後まで聞く</span><small>途中で割り込みません</small></label>
+      <label class="check"><input type="checkbox" id="f-nudge"><span>沈黙が続いたら話題を振る</span></label>
       <label for="f-scene">背景</label>
       <select id="f-scene">
         <option value="chashitsu">茶室</option><option value="living">リビング</option><option value="busstop">バス停</option><option value="none">なし</option>
       </select>
-      <label class="check"><input type="checkbox" id="f-humor"> ツッコミを入れる(緩急のある返事)</label>
-      <label class="check"><input type="checkbox" id="f-face"> 話し相手のときも顔を出す</label>
-      <label class="check"><input type="checkbox" id="f-aizuchi"> 話の途中に相づちを打つ(実験的)</label>
+      <label class="check"><input type="checkbox" id="f-humor"><span>ツッコミを入れる</span><small>緩急のある返事になります</small></label>
+      <label class="check"><input type="checkbox" id="f-face"><span>話し相手のときも顔を出す</span></label>
+      <label class="check"><input type="checkbox" id="f-aizuchi"><span>話の途中に相づちを打つ</span><small>実験的な機能です</small></label>
       <p class="hint">聞き役では声を出さず、聞き取った会話の要約と次のネタを画面に出します。話している人の区別はしません。</p>
       <p class="hint">スピーカーの音をマイクが拾うと、自分の声で話を止めてしまいます。イヤホンの利用をおすすめします。</p>
     </div>
