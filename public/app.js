@@ -7,7 +7,7 @@ const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふう�
 
 const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
 const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
-const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
+const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: false, ageEst: false, genderEst: false, gazeHi: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 if (cfg.asr === 'moonshine') cfg.asr = 'auto';
 if (cfg.tts === 'moonshine') cfg.tts = 'auto';
@@ -227,7 +227,7 @@ async function startTurn(userText, opt = {}) {
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: turn.abort.signal,
-      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, place: placeParam(), dict: cfg.dict, humor: cfg.humor }, mood, model: cfg.model, emotionTag: wantTag }),
+      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, est: demogEst(), place: placeParam(), dict: cfg.dict, humor: cfg.humor }, mood, model: cfg.model, emotionTag: wantTag }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '応答の取得に失敗 ' + r.status);
     let buf = '';
@@ -703,7 +703,7 @@ async function refreshTopics({ fresh = false } = {}) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
       body: JSON.stringify({
         messages: S.history.slice(-8),
-        profile: { gen: cfg.gen, place: placeParam() },
+        profile: { gen: cfg.gen, est: demogEst(), place: placeParam() },
         model: cfg.model,
         exclude: fresh ? S.topics.map((t) => t.label) : [],
       }),
@@ -964,7 +964,7 @@ $('#sel-form').onsubmit = (e) => {
 async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
-    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, laya: !!st.laya?.ok };
+    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, demog: !!st.demog, laya: !!st.laya?.ok };
     $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を2秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
     const ae = asrEngine();
@@ -1077,7 +1077,7 @@ $('#textform').onsubmit = async (e) => {
   }
   sendUserText(text);
 };
-for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-gazedbg', 'gazeDebug'], ['#f-lipgate', 'lipGate'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-gazedbg', 'gazeDebug'], ['#f-lipgate', 'lipGate'], ['#f-gazehi', 'gazeHi'], ['#f-ageest', 'ageEst'], ['#f-genderest', 'genderEst'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
   const el = $(id), isCheck = el.type === 'checkbox';
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
@@ -1087,6 +1087,8 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
     if (key === 'wxScene') drawWeather(S.wxNow);
     if (key === 'gaze') { if (cfg.gaze) startGaze(); else stopGaze(); }
     if (key === 'lipGate' && cfg.lipGate && !cfg.gaze) note('口の動きを見るには、「カメラで目線と在席を見る」もオンにしてください。');
+    if (key === 'ageEst' || key === 'genderEst') { if (cfg[key] && !cfg.gaze) note('推定には、「カメラで目線と在席を見る」もオンにしてください。'); demogSync(); }
+    if (key === 'gazeHi' && gaze.on) { stopGaze(); startGaze(); }
     if (key === 'gazeDebug') { if (cfg.gazeDebug && !cfg.gaze) note('目線の位置を表示するには、「カメラで目線と在席を見る」もオンにしてください。'); gazeDebugDraw(); }
     if (key === 'useGeo') { if (cfg.useGeo) cfg.geo = null; refreshToday().then(refreshTopics); }
     if (key === 'gen') refreshTopics();
@@ -1190,6 +1192,49 @@ function gazePoint(r) {
   if (has) dot.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
   dot.classList.toggle('lost', !r?.present);
 }
+// ---------- 年代・性別の推定(設定でオンのときだけ) ----------
+// 4秒ごとに1回推定し、直近の結果をまとめて使う。年代は中央値を10歳きざみに、性別は結果がそろったときだけ採る。推定は保存しない。
+const demog = { ages: [], g: [], timer: null, loaded: false, age: '', gender: '' };
+function demogEst() { // サーバーへ渡す分。オフの項目は渡さない
+  const e = {}; if (cfg.ageEst && demog.age) e.age = demog.age; if (cfg.genderEst && demog.gender) e.gender = demog.gender;
+  return e.age || e.gender ? e : undefined;
+}
+function demogChip() {
+  const c = $('#c-age'), show = gaze.on && cfg.ageEst;
+  c.hidden = !show; if (show) c.textContent = demog.age ? `推定: ${demog.age}くらい` : '推定: 年代を見ています…';
+}
+async function demogTick() {
+  if (!gaze.on || !gaze.present || demog.busy) return;
+  demog.busy = true;
+  try {
+    const r = window.__demogRead ? await window.__demogRead() : await gaze.win.demogRead();
+    if (r && Number.isFinite(r.age)) {
+      demog.ages.push(r.age); if (demog.ages.length > 15) demog.ages.shift();
+      demog.g.push((r.gender === 'male' ? 1 : -1) * (r.p ?? 1)); if (demog.g.length > 15) demog.g.shift();
+      if (demog.ages.length >= 3) {
+        const a = [...demog.ages].sort((x, y) => x - y)[demog.ages.length >> 1];
+        demog.age = a < 20 ? '10代以下' : a >= 80 ? '80代以上' : Math.floor(a / 10) * 10 + '代';
+        const m = demog.g.reduce((x, y) => x + y, 0) / demog.g.length;
+        demog.gender = m > 0.4 ? '男性' : m < -0.4 ? '女性' : ''; // 結果が割れているときは使わない
+      }
+    }
+  } catch (e) { if (!demog.err) { demog.err = true; note('年代・性別の推定でエラー: ' + String(e.message || e).slice(0, 120)); } }
+  demog.busy = false; demogChip();
+}
+async function demogSync() { // 設定と目線の検出の状態に合わせて、推定を始める・止める
+  const want = gaze.on && (cfg.ageEst || cfg.genderEst);
+  clearInterval(demog.timer); demog.timer = null;
+  if (!want) { demog.ages = []; demog.g = []; demog.age = demog.gender = ''; return demogChip(); }
+  try {
+    if (!window.__demogRead) {
+      if (!S.caps.demog) throw new Error('推定のモデルがまだ取得されていません(npm install → npm start をやり直してください)');
+      if (!demog.loaded) { await gaze.win.demogInit(); demog.loaded = true; }
+    }
+    demog.timer = setInterval(demogTick, 4000); demogTick();
+  } catch (e) { note('年代・性別の推定を始められません: ' + String(e.message || e).slice(0, 120)); }
+  demogChip();
+}
+
 // ---------- 目線の位置合わせ(マウス) ----------
 // 画面の9か所に順に印を出す。印を見ながらクリックしてもらい、そのときの顔の向きと目の動きを集めて、
 // 「向き・目の動き → 画面上の位置」の一次式を最小二乗で求める。結果は端末に保存する。
@@ -1343,9 +1388,10 @@ async function startGaze() {
   gaze.error = '';
   try {
     if (!S.caps.gaze && !window.__gazeDetect) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
-    if (!window.__gazeDetect) { const w = await gazeFrame(); await w.gazeInit(); gaze.win = w; }
+    if (!window.__gazeDetect) { const w = await gazeFrame(); await (cfg.gazeHi ? w.gazeInit(640, 480) : w.gazeInit(320, 240)); gaze.win = w; }
     if (!cfg.gaze) { gaze.win?.gazeStop(); return; }
-    gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 40); // 毎秒25回 gazeChip();
+    gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 40); // 毎秒25回
+    demogSync();
   } catch (e) {
     try { gazeFrameP?.then((w) => w.gazeStop()).catch(() => {}); } catch {}
     gaze.error = e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません(ブラウザのサイト設定でカメラを許可してください)' : e.name === 'NotFoundError' ? 'カメラが見つかりません' : String(e.message || e).split('\n')[0].slice(0, 160);
@@ -1354,7 +1400,7 @@ async function startGaze() {
 }
 function stopGaze() {
   clearInterval(gaze.timer); gaze.on = false; gaze.present = false;
-  gaze.win?.gazeStop();
+  gaze.win?.gazeStop(); demogSync();
   $('#listener').style.removeProperty('--gx'); $('#listener').style.removeProperty('--gy'); gazeChip(); gazeDebugDraw();
 }
 

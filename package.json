@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",
+    "@vladmandic/face-api": "^1.7.15",
     "typescript": "^7.0.2"
   }
 }

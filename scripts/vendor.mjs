@@ -65,3 +65,13 @@ function zenTts() {
 fs.rmSync(path.join(vendorDir, 'moonshine'), { recursive: true, force: true }); // 以前の版が置いた Moonshine を片付ける
 zenTts();
 await mediapipe();
+// face-api(年代・性別の推定): MIT。実行ファイルとモデルを npm のパッケージから写す。
+(function faceApi() {
+  const src = path.join(root, 'node_modules', '@vladmandic', 'face-api'), dst = path.join(vendorDir, 'face-api');
+  if (onlyMissing && fs.existsSync(path.join(dst, 'model', 'age_gender_model.bin'))) return;
+  if (!fs.existsSync(src)) return console.warn('[vendor] face-api: 先に `npm install` を実行してください。');
+  fs.mkdirSync(path.join(dst, 'model'), { recursive: true });
+  fs.copyFileSync(path.join(src, 'dist', 'face-api.esm.js'), path.join(dst, 'face-api.esm.js'));
+  for (const f of fs.readdirSync(path.join(src, 'model'))) if (/^(age_gender_model|tiny_face_detector_model)/.test(f)) fs.copyFileSync(path.join(src, 'model', f), path.join(dst, 'model', f));
+  console.log('[vendor] public/vendor/face-api を用意しました');
+})();

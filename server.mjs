@@ -59,6 +59,15 @@ async function geocode(place) {
     return { name: g.name, lat: g.latitude, lon: g.longitude };
   });
 }
+// カメラの映像からブラウザが推定した年代・性別(設定でオンのときだけ届く)。外れることがあるので、話題選びの手がかりにとどめる
+function estLines(profile) {
+  const e = profile?.est || {}, age = /^(10代以下|[2-7]0代|80代以上)$/.test(e.age) ? e.age : '', gender = e.gender === '男性' || e.gender === '女性' ? e.gender : '';
+  if (!age && !gender) return [];
+  const what = [age && `年代は${age}くらい`, gender && `性別は${gender}`].filter(Boolean).join('、');
+  return ['', '# カメラからの推定(外れることがある)', `- ${what}に見える。`,
+    '- 話題を選ぶ手がかりにするだけにする。年齢や性別を言い当てる・たずねる・決めつける言い方はしない(「男性なら」「その年代なら」などと言わない)。',
+    '- 相手が自分で話した内容や、設定された世代と食い違うときは、そちらを優先する。'];
+}
 // 背景に映す空模様の分類(utsuroi と同じ7種)
 const wxKind = (c) => c === 0 ? 'clear' : c <= 2 ? 'partly' : c === 3 ? 'cloudy' : c <= 48 ? 'fog'
   : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : 'rain';
@@ -156,6 +165,7 @@ function systemPrompt(ctx, profile = {}, mood = {}, emotionTag = false, memo = [
   if (profile.name) who.push(`呼び名は「${String(profile.name).slice(0, 20)}」`);
   if (profile.gen) who.push(`${String(profile.gen).slice(0, 20)}生まれ`);
   if (who.length) lines.push('', '# 相手について', '- ' + who.join('、'));
+  lines.push(...estLines(profile));
   const dictLines = dictPromptLines(profile.dict);
   if (dictLines.length) lines.push('', '# 相手がよく使う言葉(辞書)', '音声認識が近い音に誤変換していても、文脈が合えば下の言葉として受け止め、返事では正しい表記を使う。', ...dictLines);
 
@@ -374,6 +384,7 @@ function topicsPrompt(ctx, profile = {}, hasHistory = false, exclude = []) {
   ];
   if (ctx.weather) { const w = ctx.weather; lines.push(`- ${w.place}の天気: いま${w.now.sky}、${w.now.temp}度。最高${w.today.max}度・最低${w.today.min}度。`); }
   if (profile.gen) lines.push(`- 相手の世代: ${String(profile.gen).slice(0, 20)}生まれ`);
+  lines.push(...estLines(profile));
   return lines.join('\n');
 }
 function parseTopics(text) {
@@ -810,7 +821,7 @@ const server = http.createServer(async (req, res) => {
       const zen = fs.existsSync(path.join(PUBLIC, 'vendor', 'zen-tts', 'dist', 'index.js'));
       const sherpaDir = path.join(PUBLIC, 'vendor', 'sherpa-ja');
       const sherpa = fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-wasm-main-vad-asr.js')) && { onlineStream: fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-online-stream.js')) };
-      return json(res, 200, { speech, llm, laya, zen, sherpa, gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE });
+      return json(res, 200, { speech, llm, laya, zen, sherpa, demog: fs.existsSync(path.join(PUBLIC, 'vendor', 'face-api', 'model', 'age_gender_model.bin')), gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE });
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
