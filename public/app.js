@@ -1099,6 +1099,7 @@ async function demoSay(voice, text) { // 合成した声をスピーカーに出
   const tts = await demoVoice(voice), r = await tts.speak(text, { emotion: EMO.穏やかに });
   const pcm = resample(r.audio, r.sampleRate || 44100), step = RATE / 10;
   player.push(r.audio, r.sampleRate || 44100);
+  demoSay.onStart?.(pcm.length / RATE);
   const t0 = performance.now() + 40, n = Math.ceil(pcm.length / step) + 14; // 終わりに1.4秒の無音を足して、発話の終わりを検出させる
   for (let i = 0; i < n; i++) {
     const f = new Float32Array(step); f.set(pcm.subarray(i * step, (i + 1) * step));
@@ -1117,7 +1118,8 @@ async function demoTalk(mark, voice, text) { // 相手役が話し、AIの返事
 }
 async function runDemo() {
   const btn = $('#demo-btn'), saved = localStorage.getItem('chanoma'), keep = { ...cfg };
-  const me = DEMO.get('me') || 'kai', friend = DEMO.get('friend') || 'hashiro';
+  const script = await fetch('demo-script.json').then((r) => r.json()); // 台本。相手役のセリフと声はここで変えられる
+  const me = DEMO.get('me') || script.voices?.me || 'kai', friend = DEMO.get('friend') || script.voices?.friend || 'hashiro';
   let rec = null, screen = null; const marks = [], chunks = [];
   const mark = (kind, text) => { marks.push({ t: rec ? Math.round(performance.now() - rec.t0) / 1000 : 0, kind, text }); };
   try {
@@ -1136,14 +1138,13 @@ async function runDemo() {
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     document.body.classList.add('demo-rec'); await sleep(600);
     rec.start(1000); rec.t0 = performance.now(); btn.textContent = '収録中…';
+    demoSay.onStart = (sec) => mark('voice', sec.toFixed(2)); // 相手役の声が実際に鳴り始めた時刻と長さ(秒)
 
     // 1) 話し相手: 実際の天気の茶室で雑談する
     mark('scene', 'talk');
     await start();
     await waitFor(() => S.turn, 15000); await waitFor(() => !S.turn && !out.busy(), 120000); await sleep(800);
-    await demoTalk(mark, me, 'こんばんは。今日のお昼はロールキャベツを食べたんですよ。');
-    await demoTalk(mark, me, 'ところで、今日の天気はどうですか。');
-    await demoTalk(mark, me, 'さっき私、お昼に何を食べたって言いましたっけ。');
+    for (const line of script.talk) await demoTalk(mark, me, line);
 
     // 2) 背景: 情景と空模様を切り替えて見せる(ここだけ天気を仮の値にする)
     interrupt();
@@ -1156,11 +1157,12 @@ async function runDemo() {
     // 3) 聞き役: 二人の会話を声を出さずに聞き、要約と次のネタを出す
     mark('scene', 'listen');
     setMode('listen'); S.heard = []; S.digested = 0; S.summary = ''; await sleep(1500);
-    for (const [v, t] of [[me, '年末は実家に帰るんですか。'], [friend, 'ええ、今年は新幹線で金沢まで帰ります。'], [me, 'いいですね。金沢はお魚がおいしいでしょう。'], [friend, 'そうなんです。母の作るぶり大根が楽しみで。']]) {
-      mark(v === me ? 'user' : 'friend', t); const n = S.heard.length;
+    for (const line of script.listen) {
+      const v = line.who === 'friend' ? friend : me, t = line.text;
+      mark(line.who === 'friend' ? 'friend' : 'user', t); const n = S.heard.length;
       await demoSay(v, t);
       if (!await waitFor(() => S.heard.length > n, 5000)) { mark('fallback', t); hear(t); }
-      await sleep(500);
+      await sleep(line.pauseAfter || 500); // 間をあけても、AIは口をはさまない
     }
     mark('digest', ''); await runDigest(); await waitFor(() => !S.digesting, 90000);
     mark('digest-shown', ''); await sleep(8000);
