@@ -965,7 +965,7 @@ async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
     S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, laya: !!st.laya?.ok };
-    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます。話題の葉を3秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
+    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を3秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
     const ae = asrEngine();
     if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
@@ -1101,7 +1101,7 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
 }
 // ---------- 目線と在席(「つづり」と同じ方式: ブラウザ内の MediaPipe Face Landmarker と内蔵カメラ) ----------
 // 映像は端末の中だけで処理し、保存も送信もしない。顔が30秒見つからなければ、話し相手から聞き役へ切り替える。
-const GAZE_AWAY_MS = 30000, GAZE_START_MS = 10000; // 30秒いなければ聞き役へ。10秒こちらを見ていれば話しはじめる
+const GAZE_AWAY_MS = 30000, GAZE_START_MS = 10000, GAZE_QUIET_MS = 60000; // よそ見、または口が閉じたままが1分つづいたら聞き役へ // 30秒いなければ聞き役へ。10秒こちらを見ていれば話しはじめる
 const gaze = { on: false, win: null, timer: null, lastSeen: 0, present: false, looking: false, lookSince: 0, armed: true, autoListen: false };
 // MediaPipe は別の枠(gaze-frame.html)で動かす。聞き取りの sherpa-onnx と同じ window に置くと、どちらも window.Module を使って互いを壊すため
 let gazeFrameP = null;
@@ -1273,13 +1273,15 @@ function gazeChip() {
   const mc = $('#c-mouth'); mc.hidden = !gaze.on;
   if (gaze.on) { // 口の動き。聞き取りを止めているときは、それも示す
     const gated = cfg.lipGate && gaze.present && !gaze.mouthMoving;
-    mc.textContent = !gaze.present || gaze.mouth == null ? '口: 見えません' : gaze.mouthMoving ? '口: 動いています' : gated ? '口: 止まっています(聞き取りを休止)' : '口: 止まっています';
+    const ml = gaze.mouthLeft != null && gaze.mouthLeft < 30000 && gaze.mouthLeft > 0 ? `(あと${Math.ceil(gaze.mouthLeft / 1000)}秒で聞き役へ)` : gated ? '(聞き取りを休止)' : '';
+    mc.textContent = !gaze.present || gaze.mouth == null ? '口: 見えません' : gaze.mouthMoving ? '口: 動いています' : '口: 止まっています' + ml;
     mc.classList.toggle('ok', gaze.present && gaze.mouthMoving); mc.classList.toggle('ng', gated);
   }
   const c = $('#c-gaze'); c.hidden = !gaze.on; if (!gaze.on) return;
   const now = performance.now(), away = now - gaze.lastSeen, left = Math.ceil((GAZE_AWAY_MS - away) / 1000);
-  const wait = gaze.lookSince && gaze.armed && (!S.on || gaze.autoListen) ? Math.ceil((GAZE_START_MS - (now - gaze.lookSince)) / 1000) : 0;
-  c.textContent = gaze.present ? (gaze.looking ? (wait > 0 ? `目線: こちらを見ています(あと${wait}秒で話しはじめます)` : '目線: こちらを見ています') : '目線: よそを見ています')
+  const wait = gaze.lookSince && gaze.armed && (!S.on || (gaze.autoListen && gaze.autoListen !== 'mouth')) ? Math.ceil((GAZE_START_MS - (now - gaze.lookSince)) / 1000) : 0;
+  const lk = gaze.lookLeft != null && gaze.lookLeft < 30000 && gaze.lookLeft > 0 ? `(あと${Math.ceil(gaze.lookLeft / 1000)}秒で聞き役へ)` : '';
+  c.textContent = gaze.present ? (gaze.looking ? (wait > 0 ? `目線: こちらを見ています(あと${wait}秒で話しはじめます)` : '目線: こちらを見ています') : '目線: よそを見ています' + lk)
     : cfg.mode === 'talk' && S.on && left > 0 && away > 5000 ? `目線: 姿が見えません(あと${left}秒で聞き役へ)` : '目線: 姿が見えません';
   c.classList.toggle('ok', gaze.present && gaze.looking); c.classList.toggle('ng', !gaze.present);
 }
@@ -1305,8 +1307,22 @@ function gazeTick() {
   const now = performance.now();
   if (S.demo) return gazeChip();
   if (cfg.mode === 'talk') gaze.autoListen = false;
-  if (!r.present && S.on && cfg.mode === 'talk' && now - gaze.lastSeen > GAZE_AWAY_MS) {
-    setMode('listen'); gaze.autoListen = true; note('カメラの前に30秒いなかったので、聞き役に切り替えました。');
+  // 話し相手のあいだだけ数える。AIが話しているあいだは、口が閉じていて当然なので数え直す
+  const talking = S.on && cfg.mode === 'talk';
+  if (!talking) gaze.talkAt = now;
+  if (r.present && r.looking) gaze.lookAt = now;
+  if (S.turn || out.busy()) gaze.aiAt = now;
+  const since = (...t) => now - Math.max(gaze.talkAt || 0, ...t.map((v) => v || 0));
+  gaze.lookLeft = talking ? GAZE_QUIET_MS - since(gaze.lookAt) : null;
+  gaze.mouthLeft = talking && r.present ? GAZE_QUIET_MS - since(gaze.mouthAt, gaze.aiAt) : null;
+  const toListen = (why, msg) => { setMode('listen'); gaze.autoListen = why; note(msg); };
+  if (talking && !r.present && now - gaze.lastSeen > GAZE_AWAY_MS) toListen('away', 'カメラの前に30秒いなかったので、聞き役に切り替えました。');
+  else if (talking && gaze.lookLeft <= 0) toListen('look', '1分ほどこちらを見ていなかったので、聞き役に切り替えました。');
+  else if (talking && gaze.mouthLeft != null && gaze.mouthLeft <= 0) toListen('mouth', '1分ほど口が閉じたままだったので、聞き役に切り替えました。');
+  // 口が閉じたままで聞き役になった場合は、また話しはじめたら話し相手に戻す
+  if (S.on && cfg.mode === 'listen' && gaze.autoListen === 'mouth') {
+    gaze.mouthRun = gaze.mouthMoving ? (gaze.mouthRun || now) : 0;
+    if (gaze.mouthRun && now - gaze.mouthRun > 1000) { gaze.autoListen = false; gaze.mouthRun = 0; setMode('talk'); note('話しはじめたので、話し相手に戻りました。'); }
   }
   // こちらを10秒見つづけたら話しはじめる。止まっているときは開始、不在で聞き役になっていたときは話し相手に戻す
   if (r.present && r.looking) gaze.lookSince ||= now; else { gaze.lookSince = 0; gaze.armed = true; }
@@ -1315,7 +1331,7 @@ function gazeTick() {
       gaze.starting = true; note('こちらを10秒見ていたので、話しはじめます。');
       if (cfg.mode !== 'talk') setMode('talk');
       Promise.resolve(start()).catch((e) => err(e.message || e)).finally(() => { gaze.starting = false; });
-    } else if (gaze.autoListen && cfg.mode === 'listen') {
+    } else if (gaze.autoListen && gaze.autoListen !== 'mouth' && cfg.mode === 'listen') {
       gaze.autoListen = false; setMode('talk'); note('戻ってきたので、話し相手に戻りました。'); if (!S.turn) startTurn(null, { greet: true });
     }
   }
