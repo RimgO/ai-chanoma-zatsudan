@@ -51,12 +51,35 @@ const WMO = { 0: '快晴', 1: '晴れ', 2: '晴れ時々くもり', 3: 'くも�
   56: '冷たい霧雨', 57: '冷たい霧雨', 61: '弱い雨', 63: '雨', 65: '強い雨', 66: '凍るような雨', 67: '凍るような雨', 71: '弱い雪', 73: '雪',
   75: '大雪', 77: '細かい雪', 80: 'にわか雨', 81: 'にわか雨', 82: '激しいにわか雨', 85: 'にわか雪', 86: '強いにわか雪', 95: '雷雨', 96: '雷雨(ひょう)', 99: '激しい雷雨' };
 
+async function geocodeOpenMeteo(q) {
+  const d = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&language=ja&count=5&countryCode=JP`);
+  return d.results || [];
+}
 async function geocode(place) {
-  return cached('geo:' + place, 24 * 3600e3, async () => {
-    const d = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&language=ja&count=1&countryCode=JP`);
-    const g = d.results?.[0];
-    if (!g) throw new Error('場所が見つかりません: ' + place);
-    return { name: g.name, lat: g.latitude, lon: g.longitude };
+  const q = String(place || '').trim();
+  return cached('geo:' + q, 24 * 3600e3, async () => {
+    // Open-Meteo は「東京」「大阪」など2文字の日本語地名で空を返すため、市/都/府/県/区を補って再検索する
+    let hits = await geocodeOpenMeteo(q);
+    if (!hits.length && q && !/[都道府県市区町村]$/.test(q)) {
+      const more = await Promise.allSettled(['市', '都', '府', '県', '区'].map((s) => geocodeOpenMeteo(q + s)));
+      hits = more.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+    }
+    if (hits.length) {
+      hits.sort((a, b) => (b.population || 0) - (a.population || 0));
+      const g = hits[0];
+      return { name: g.name, lat: g.latitude, lon: g.longitude };
+    }
+    // フォールバック: 国土地理院の住所検索 API
+    const gsi = await getJSON(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(q)}`).catch(() => []);
+    if (Array.isArray(gsi) && gsi.length) {
+      const best = gsi.find((x) => x.properties?.title === q)
+        || gsi.find((x) => x.properties?.title?.endsWith(q))
+        || gsi.find((x) => x.properties?.title?.startsWith(q))
+        || gsi[0];
+      const [lon, lat] = best.geometry?.coordinates || [];
+      if (Number.isFinite(lat) && Number.isFinite(lon)) return { name: q, lat, lon };
+    }
+    throw new Error('場所が見つかりません: ' + q);
   });
 }
 // カメラの映像からブラウザが推定した年代・性別(設定でオンのときだけ届く)。外れることがあるので、話題選びの手がかりにとどめる
