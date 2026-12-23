@@ -965,7 +965,7 @@ async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
     S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, laya: !!st.laya?.ok };
-    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を3秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
+    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を2秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
     const ae = asrEngine();
     if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
@@ -1152,8 +1152,8 @@ function oneEuro(minCut = 0.8, beta = 3, dCut = 1) {
     return x;
   };
 }
-// 見ている位置の印を動かし、話題の葉に3秒とどまったら、その葉を選ぶ
-const GAZE_DWELL_MS = 3000;
+// 見ている位置の印を動かし、話題の葉に2秒とどまったら、その葉を選ぶ
+const GAZE_DWELL_MS = 2000;
 function gazePoint(r) {
   const dot = $('#gaze-dot'), now = performance.now();
   const ok = r?.present && Number.isFinite(r.headX) && !r.blink; // まばたきの最中は黒目が読めないので、位置を更新しない
@@ -1169,7 +1169,8 @@ function gazePoint(r) {
   if (has && cfg.mode === 'talk' && !S.demo && !gaze.cal) {
     const pb = $('#topics-branch').getBoundingClientRect();
     near = x > pb.left - 60 && x < pb.right + 60 && y > pb.top - 60 && y < pb.bottom + 60;
-    for (const el of $('#topics-leaves').querySelectorAll('.leaf')) {
+    for (const el of [...$('#topics-leaves').querySelectorAll('.leaf'), $('#topics-refresh')]) {
+      if (el.disabled) continue;
       const b = el.getBoundingClientRect(), pad = 16;
       if (x < b.left - pad || x > b.right + pad || y < b.top - pad || y > b.bottom + pad) continue;
       const d = Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2));
@@ -1182,7 +1183,7 @@ function gazePoint(r) {
     hit.classList.add('dwell'); hit.style.setProperty('--dwell', k.toFixed(2));
     if (k >= 1) { // 選んだ直後は、同じ葉を続けて選ばないよう少し休む
       hit.classList.remove('dwell'); hit.style.removeProperty('--dwell'); gaze.dwellEl = null; gaze.dwellHold = now + 2500;
-      note('目線で話題を選びました: ' + hit.textContent.trim()); hit.click();
+      note(hit.id === 'topics-refresh' ? '目線で「別の話題」を選びました。' : '目線で話題を選びました: ' + hit.textContent.trim()); hit.click();
     }
   } else if (hit) gaze.dwellSince = now;
   dot.hidden = !(gaze.on && !gaze.cal && (cfg.gazeDebug || near));
