@@ -7,7 +7,7 @@ const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふう�
 
 const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
 const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
-const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
+const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 if (cfg.asr === 'moonshine') cfg.asr = 'auto';
 if (cfg.tts === 'moonshine') cfg.tts = 'auto';
@@ -372,7 +372,7 @@ async function startMic() {
   await ctx.audioWorklet.addModule('mic-worklet.js');
   const node = new AudioWorkletNode(ctx, 'mic'), mute = ctx.createGain(); mute.gain.value = 0;
   ctx.createMediaStreamSource(stream).connect(node); node.connect(mute); mute.connect(ctx.destination);
-  node.port.onmessage = (e) => onMicFrame(ctx.sampleRate === RATE ? e.data : resample(e.data, ctx.sampleRate));
+  node.port.onmessage = (e) => { for (const f of lipGate(ctx.sampleRate === RATE ? e.data : resample(e.data, ctx.sampleRate))) onMicFrame(f); };
   mic = { stream, ctx };
 }
 function resample(f, from, to = RATE) {
@@ -380,6 +380,15 @@ function resample(f, from, to = RATE) {
   const n = Math.round(f.length * to / from), o = new Float32Array(n);
   for (let i = 0; i < n; i++) { const p = i * from / to, a = Math.floor(p), b = Math.min(a + 1, f.length - 1); o[i] = f[a] + (f[b] - f[a]) * (p - a); }
   return o;
+}
+// 口が動いていないあいだは聞き取らない(設定でオンのとき)。カメラで顔が見えていて口が止まっていれば、マイクの音の代わりに無音を渡す。
+// 口が動き出したら、直前の0.5秒ぶんの音を先に渡して、話し始めが欠けないようにする。顔が見えないときは判断できないので、そのまま聞き取る。
+function lipGate(f) {
+  if (!cfg.lipGate || !gaze.on || !gaze.present || S.demo) { gaze.pre = []; gaze.muted = false; return [f]; }
+  if (gaze.mouthMoving) { const out = [...(gaze.pre || []), f]; gaze.pre = []; gaze.muted = false; return out; }
+  (gaze.pre ||= []).push(f); if (gaze.pre.length > 5) gaze.pre.shift();
+  gaze.muted = true;
+  return [new Float32Array(f.length)];
 }
 function onMicFrame(f32) {
   let sum = 0; for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
@@ -1068,7 +1077,7 @@ $('#textform').onsubmit = async (e) => {
   }
   sendUserText(text);
 };
-for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-gazedbg', 'gazeDebug'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-gazedbg', 'gazeDebug'], ['#f-lipgate', 'lipGate'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
   const el = $(id), isCheck = el.type === 'checkbox';
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
@@ -1077,6 +1086,7 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
     if (key === 'place') { refreshToday(); refreshTopics(); }
     if (key === 'wxScene') drawWeather(S.wxNow);
     if (key === 'gaze') { if (cfg.gaze) startGaze(); else stopGaze(); }
+    if (key === 'lipGate' && cfg.lipGate && !cfg.gaze) note('口の動きを見るには、「カメラで目線と在席を見る」もオンにしてください。');
     if (key === 'gazeDebug') { if (cfg.gazeDebug && !cfg.gaze) note('目線の位置を表示するには、「カメラで目線と在席を見る」もオンにしてください。'); gazeDebugDraw(); }
     if (key === 'useGeo') { if (cfg.useGeo) cfg.geo = null; refreshToday().then(refreshTopics); }
     if (key === 'gen') refreshTopics();
@@ -1121,20 +1131,25 @@ function gazeRead(res) {
   const eyeL = ((bs.eyeLookOutLeft || 0) + (bs.eyeLookInRight || 0) - (bs.eyeLookInLeft || 0) - (bs.eyeLookOutRight || 0)) / 2; // 正=本人の左(画面の左)を見ている
   const eyeU = ((bs.eyeLookUpLeft || 0) + (bs.eyeLookUpRight || 0) - (bs.eyeLookDownLeft || 0) - (bs.eyeLookDownRight || 0)) / 2;
   const clamp = (v) => Math.max(0, Math.min(1, v));
-  return { present: true, x: lm[1].x, y: lm[1].y, looking: Math.abs(yaw) < 25 && Math.abs(pitch) < 22 && side < 0.6 && down < 0.75,
+  const mouth = Math.max(bs.jawOpen || 0, Math.abs(lm[14].y - lm[13].y) / h); // 口の開き(あごの開きの係数と、上下の唇のすき間の大きいほう)
+  return { present: true, mouth, x: lm[1].x, y: lm[1].y, looking: Math.abs(yaw) < 25 && Math.abs(pitch) < 22 && side < 0.6 && down < 0.75,
     px: clamp(0.5 - headX * 2.6 - eyeL * 0.9), py: clamp(0.5 + (headY - 0.12) * 2.2 - eyeU * 0.9), yaw, pitch, headX, headY, eyeL, eyeU };
 }
 // 見ている位置の印を動かし、話題の葉に3秒とどまったら、その葉を選ぶ
 const GAZE_DWELL_MS = 3000;
 function gazePoint(r) {
   const dot = $('#gaze-dot'), now = performance.now();
+  if (r?.present && Number.isFinite(r.headX)) { // 位置合わせ用に、直近の生の値を少し残す
+    (gaze.raw ||= []).push(gazeFeat(r)); if (gaze.raw.length > 6) gaze.raw.shift();
+    if (cfg.gazeCal) { const c = cfg.gazeCal, f = gazeFeat(r), dot = (w) => w.reduce((a, v, i) => a + v * f[i], 0); r.px = Math.max(0, Math.min(1, dot(c.wx))); r.py = Math.max(0, Math.min(1, dot(c.wy))); }
+  } else if (!r?.present) gaze.raw = [];
   if (r?.present && Number.isFinite(r.px)) {
     gaze.sx = gaze.sx == null ? r.px : gaze.sx * 0.7 + r.px * 0.3; gaze.sy = gaze.sy == null ? r.py : gaze.sy * 0.7 + r.py * 0.3; // ふらつきをならす
   }
   const has = r?.present && gaze.sx != null, x = has ? gaze.sx * innerWidth : -1, y = has ? gaze.sy * innerHeight : -1;
   // 葉は少し広めに当たりを取る。重なったら中心が近いほうを選ぶ
   let hit = null, best = 1e9, near = false;
-  if (has && cfg.mode === 'talk' && !S.demo) {
+  if (has && cfg.mode === 'talk' && !S.demo && !gaze.cal) {
     const pb = $('#topics-branch').getBoundingClientRect();
     near = x > pb.left - 60 && x < pb.right + 60 && y > pb.top - 60 && y < pb.bottom + 60;
     for (const el of $('#topics-leaves').querySelectorAll('.leaf')) {
@@ -1153,10 +1168,59 @@ function gazePoint(r) {
       note('目線で話題を選びました: ' + hit.textContent.trim()); hit.click();
     }
   } else if (hit) gaze.dwellSince = now;
-  dot.hidden = !(gaze.on && (cfg.gazeDebug || near));
+  dot.hidden = !(gaze.on && !gaze.cal && (cfg.gazeDebug || near));
   if (has) dot.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
   dot.classList.toggle('lost', !r?.present);
 }
+// ---------- 目線の位置合わせ(マウス) ----------
+// 画面の9か所に順に印を出す。印を見ながらクリックしてもらい、そのときの顔の向きと目の動きを集めて、
+// 「向き・目の動き → 画面上の位置」の一次式を最小二乗で求める。結果は端末に保存する。
+const gazeFeat = (r) => [1, r.headX, r.headY, r.eyeL, r.eyeU];
+const CAL_POINTS = [[.5, .5], [.1, .1], [.9, .1], [.9, .9], [.1, .9], [.5, .1], [.9, .5], [.5, .9], [.1, .5]];
+function solveRidge(X, y, lam = 1e-3) { // (XᵀX + λI) w = Xᵀy を消去法で解く
+  const n = X[0].length, A = Array.from({ length: n }, (_, i) => Array.from({ length: n + 1 }, (_, j) => j === n ? X.reduce((a, row, k) => a + row[i] * y[k], 0) : X.reduce((a, row) => a + row[i] * row[j], 0) + (i === j && i > 0 ? lam : 0)));
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; if (Math.abs(A[c][c]) < 1e-12) return null;
+    for (let r = 0; r < n; r++) if (r !== c) { const k = A[r][c] / A[c][c]; for (let j = c; j <= n; j++) A[r][j] -= k * A[c][j]; }
+  }
+  return A.map((row, i) => row[n] / row[i]);
+}
+function calNote() {
+  const c = cfg.gazeCal;
+  $('#cal-note').textContent = c ? `位置合わせ済み(${c.at}、${c.n}点、ずれの目安 約${c.err}%)。座る位置や画面の大きさを変えたら、やり直してください` : 'まだ位置合わせをしていません。印はおおよその位置に出ます';
+  $('#cal-clear').disabled = !c;
+}
+function calShow() {
+  const [x, y] = CAL_POINTS[gaze.cal.i], t = $('#cal-target');
+  t.style.left = x * 100 + '%'; t.style.top = y * 100 + '%';
+  $('#cal-msg').innerHTML = `赤い印を見ながら、印をクリックしてください<small>${gaze.cal.i + 1} / ${CAL_POINTS.length} ・ 顔は動かしてもかまいません ・ Esc でやめる</small>`;
+}
+function calEnd(msg) { gaze.cal = null; $('#cal').hidden = true; if (msg) note(msg); calNote(); gazeDebugDraw(); }
+async function calStart() {
+  if (!cfg.gaze) { cfg.gaze = true; $('#f-gaze').checked = true; localStorage.setItem('chanoma', JSON.stringify(cfg)); }
+  if (!gaze.on) await startGaze();
+  if (!gaze.on) return note('位置合わせを始められません。目線の検出が動いていません。');
+  gaze.cal = { i: 0, X: [], tx: [], ty: [] }; $('#cal').hidden = false; calShow(); $('#cal-target').focus();
+}
+$('#cal-target').onclick = () => {
+  const c = gaze.cal; if (!c) return;
+  const raw = (gaze.raw || []).slice(-4);
+  if (raw.length < 2) { $('#cal-msg').innerHTML = '顔が見えていません。カメラに顔を向けてから、もう一度クリックしてください<small>Esc でやめる</small>'; return; }
+  const mean = raw[0].map((_, k) => raw.reduce((a, f) => a + f[k], 0) / raw.length), [x, y] = CAL_POINTS[c.i];
+  c.X.push(mean); c.tx.push(x); c.ty.push(y); c.i++;
+  if (c.i < CAL_POINTS.length) return calShow();
+  const wx = solveRidge(c.X, c.tx), wy = solveRidge(c.X, c.ty);
+  if (!wx || !wy) return calEnd('位置合わせに失敗しました。もう一度お試しください。');
+  const dot = (w, f) => w.reduce((a, v, i) => a + v * f[i], 0), err = Math.sqrt(c.X.reduce((a, f, k) => a + (dot(wx, f) - c.tx[k]) ** 2 + (dot(wy, f) - c.ty[k]) ** 2, 0) / c.X.length);
+  const d = new Date(), at = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  cfg.gazeCal = { wx, wy, n: c.X.length, err: Math.round(err * 100), at }; localStorage.setItem('chanoma', JSON.stringify(cfg)); gaze.sx = gaze.sy = null;
+  calEnd(`目線の位置合わせが済みました(ずれの目安 約${cfg.gazeCal.err}%)。`);
+};
+$('#cal-start').onclick = () => calStart();
+$('#cal-clear').onclick = () => { cfg.gazeCal = null; localStorage.setItem('chanoma', JSON.stringify(cfg)); gaze.sx = gaze.sy = null; calEnd('目線の位置合わせを消しました。'); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && gaze.cal) calEnd('位置合わせをやめました。'); });
+
 // 確認用の表示: 検出の状態
 function gazeDebugDraw(r) {
   const dot = $('#gaze-dot'), box = $('#gaze-debug'), show = cfg.gazeDebug;
@@ -1173,6 +1237,8 @@ function gazeDebugDraw(r) {
     r?.present ? `顔の向き: 左右 ${f(r.yaw, 0)}° 上下 ${f(r.pitch, 0)}° / ずれ ${f(r.headX)} ${f(r.headY)}` : null,
     r?.present ? `目の動き: 左右 ${f(r.eyeL)} 上下 ${f(r.eyeU)}` : null,
     r?.present ? `印の位置: 横 ${f(r.px * 100, 0)}% 縦 ${f(r.py * 100, 0)}%` : null,
+    r?.present && Number.isFinite(r.mouth) ? `口      : ${gaze.mouthMoving ? '動いている' : '止まっている'}(開き ${f(r.mouth)})` + (cfg.lipGate ? (gaze.muted ? ' → 聞き取りを止めています' : ' → 聞き取り中') : '') : null,
+    '位置合わせ: ' + (cfg.gazeCal ? `済み(${cfg.gazeCal.at}、${cfg.gazeCal.n}点)` : 'なし'),
   ].filter(Boolean).join('\n');
 }
 function gazeChip() {
@@ -1189,6 +1255,11 @@ function gazeTick() {
   try { if (window.__gazeDetect) r = window.__gazeDetect(); else { const res = gaze.win.gazeDetect(); r = res ? gazeRead(res) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } }
   catch (e) { if (gaze.error !== String(e.message || e)) { gaze.error = String(e.message || e); note('目線の検出でエラー: ' + gaze.error); } }
   gaze.present = !!r.present; gaze.looking = !!r.looking;
+  { // 口の動き: 開きが変わったか、大きく開いていれば「動いている」。止まってから1.2秒は動いている扱いにして、言葉の切れ目で途切れないようにする
+    const now = performance.now(), m = r.present && Number.isFinite(r.mouth) ? r.mouth : null;
+    if (m != null && gaze.mouthPrev != null && (Math.abs(m - gaze.mouthPrev) > 0.02 || m > 0.18)) gaze.mouthAt = now;
+    gaze.mouthPrev = m; gaze.mouth = m; gaze.mouthMoving = now - (gaze.mouthAt || -1e9) < 1200;
+  }
   const tn = performance.now(); gaze.fps = gaze.tPrev ? 0.8 * (gaze.fps || 4) + 0.2 * (1000 / (tn - gaze.tPrev)) : 4; gaze.tPrev = tn;
   gazePoint(r); gazeDebugDraw(r);
   const st = $('#listener').style;
@@ -1352,4 +1423,5 @@ async function preload() {
   const r = await Promise.allSettled(jobs);
   note(r.every((x) => x.status === 'fulfilled') ? 'モデルの読み込みが済みました。' : '一部のモデルは「話しはじめる」を押したときに読み込みます。');
 }
+calNote();
 setTimeout(() => preload().then(() => gazeDebugDraw()), 800);

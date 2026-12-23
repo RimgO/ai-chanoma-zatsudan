@@ -139,6 +139,14 @@
     .leaf:nth-of-type(n) { justify-self: start; border-radius: 4px 22px 4px 22px; --rot: 0deg; }
   }
 
+  /* 目線の位置合わせ: 画面の9か所に順に出る印を、見ながらマウスでクリックする */
+  .cal-row { display: flex; gap: 8px; } .cal-row button { padding: 6px 12px; font-size: 13px; }
+  .grid .cal-note { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
+  #cal { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--paper) 94%, transparent); cursor: crosshair; }
+  #cal-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; max-width: min(520px, 80vw); text-align: center; font-family: var(--serif); font-size: 22px; line-height: 1.8; pointer-events: none; }
+  #cal-msg small { display: block; font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
+  #cal-target { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 4px solid var(--you); background: radial-gradient(circle, var(--you) 0 6px, transparent 7px); padding: 0; cursor: pointer; transition: left .25s, top .25s; }
+  #cal-target:focus-visible { outline: 3px solid var(--ai); outline-offset: 4px; }
   /* 目線の確認用: 見ているおおよその位置の印と、検出の状態 */
   #gaze-dot { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid var(--you); background: color-mix(in srgb, var(--you) 25%, transparent); pointer-events: none; z-index: 50; transition: transform .12s linear, opacity .3s; }
   #gaze-dot.lost { opacity: .25; }
@@ -278,6 +286,7 @@
 </style>
 </head>
 <body>
+<div id="cal" hidden><p id="cal-msg"></p><button type="button" id="cal-target" aria-label="この印を見ながらクリック"></button></div>
 <div id="gaze-dot" hidden></div><pre id="gaze-debug" hidden></pre>
 <main>
   <div id="scene" aria-hidden="true">
@@ -436,6 +445,10 @@
       <label class="check"><input type="checkbox" id="f-wx"><span>天気と時間帯を背景に映す</span></label>
       <label class="check" id="gaze-row"><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small id="gaze-note">映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます。話題の葉を3秒見つめると、その話題を選びます</small></label>
       <label class="check"><input type="checkbox" id="f-gazedbg"><span>目線の位置を画面に表示する</span><small>確認用です。見ているおおよその位置に印を常に出し、検出の状態を左下に表示します。位置合わせ(調整)はしていません</small></label>
+      <label class="check"><input type="checkbox" id="f-lipgate"><span>口が動いていないときは聞き取らない</span><small>カメラで口の動きを見て、テレビやまわりの声を拾いにくくします。顔が見えないときは、そのまま聞き取ります</small></label>
+      <label>目線の位置合わせ</label>
+      <div class="cal-row"><button type="button" id="cal-start">位置合わせをする</button><button type="button" id="cal-clear">消す</button></div>
+      <small class="cal-note" id="cal-note">まだ位置合わせをしていません</small>
       <label for="f-asr">聞き取りの方式</label>
       <select id="f-asr">
         <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>
