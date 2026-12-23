@@ -965,7 +965,7 @@ async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
     S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, demog: !!st.demog, laya: !!st.laya?.ok };
-    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を2秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
+    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を1秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
     const ae = asrEngine();
     if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
@@ -1154,8 +1154,8 @@ function oneEuro(minCut = 0.8, beta = 3, dCut = 1) {
     return x;
   };
 }
-// 見ている位置の印を動かし、話題の葉に2秒とどまったら、その葉を選ぶ
-const GAZE_DWELL_MS = 2000;
+// 見ている位置の印を動かし、話題の葉に1秒とどまったら、その葉を選ぶ
+const GAZE_DWELL_MS = 1000, GAZE_SLOW_TAU = 400; // 話題の木の近くでは、印の追いかけ方をわざと遅くして(時定数0.4秒)、狙いを定めやすくする
 function gazePoint(r) {
   const dot = $('#gaze-dot'), now = performance.now();
   const ok = r?.present && Number.isFinite(r.headX) && !r.blink; // まばたきの最中は黒目が読めないので、位置を更新しない
@@ -1166,7 +1166,15 @@ function gazePoint(r) {
     if (Number.isFinite(r.px)) { gaze.fx ||= oneEuro(); gaze.fy ||= oneEuro(); gaze.sx = gaze.fx(r.px, now); gaze.sy = gaze.fy(r.py, now); }
   }
   if (gaze.cal?.until && now >= gaze.cal.until) calTake();
-  const has = r?.present && gaze.sx != null, x = has ? gaze.sx * innerWidth : -1, y = has ? gaze.sy * innerHeight : -1;
+  const has = r?.present && gaze.sx != null;
+  let x = -1, y = -1;
+  if (has) {
+    const fx = gaze.sx * innerWidth, fy = gaze.sy * innerHeight, pb0 = $('#topics-branch').getBoundingClientRect();
+    const inTree = cfg.mode === 'talk' && !gaze.cal && fx > pb0.left - 60 && fx < pb0.right + 60 && fy > pb0.top - 60 && fy < pb0.bottom + 60;
+    if (inTree && gaze.vx != null) { const a = 1 - Math.exp(-Math.min(200, now - (gaze.vt || now)) / GAZE_SLOW_TAU); gaze.vx += a * (fx - gaze.vx); gaze.vy += a * (fy - gaze.vy); }
+    else { gaze.vx = fx; gaze.vy = fy; } // 木の外では、そのまま速く追いかける
+    gaze.vt = now; x = gaze.vx; y = gaze.vy;
+  }
   // 葉は少し広めに当たりを取る。重なったら中心が近いほうを選ぶ
   let hit = null, best = 1e9, near = false;
   if (has && cfg.mode === 'talk' && !S.demo && !gaze.cal) {
