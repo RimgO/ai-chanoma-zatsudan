@@ -450,14 +450,14 @@
       <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"><span>現在地の天気を使う</span><small>位置は約1km単位に丸め、天気の取得だけに使います</small></label>
       <label class="check"><input type="checkbox" id="f-wx"><span>天気と時間帯を背景に映す</span></label>
       <label class="check" id="gaze-row"><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small id="gaze-note">映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を2秒見つめると、その話題を選びます</small></label>
+      <label>目線の位置合わせ</label>
+      <div class="cal-row"><button type="button" id="cal-start">位置合わせをする</button><button type="button" id="cal-clear">消す</button></div>
+      <small class="cal-note" id="cal-note">まだ位置合わせをしていません</small>
       <label class="check"><input type="checkbox" id="f-gazedbg"><span>目線の位置を画面に表示する</span><small>確認用です。見ているおおよその位置に印を常に出し、検出の状態を左下に表示します。位置合わせ(調整)はしていません</small></label>
       <label class="check"><input type="checkbox" id="f-lipgate"><span>口が動いていないときは聞き取らない</span><small>カメラで口の動きを見て、テレビやまわりの声を拾いにくくします。顔が見えないときは、そのまま聞き取ります</small></label>
       <label class="check"><input type="checkbox" id="f-gazehi"><span>目線の検出に 640×480 の映像を使う</span><small>黒目を細かく読めるので、目線の位置が合いやすくなります。オフのときは 320×240 です。処理は少し重くなります。切り替えたら位置合わせをやり直してください</small></label>
       <label class="check"><input type="checkbox" id="f-ageest"><span>年代を推定して話題選びに使う</span><small id="demog-note">カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません</small></label>
       <label class="check"><input type="checkbox" id="f-genderest"><span>性別を推定して話題選びに使う</span><small>画面には表示しません。外れることがあるので、返事で性別には触れないようにしています。推定は保存しません</small></label>
-      <label>目線の位置合わせ</label>
-      <div class="cal-row"><button type="button" id="cal-start">位置合わせをする</button><button type="button" id="cal-clear">消す</button></div>
-      <small class="cal-note" id="cal-note">まだ位置合わせをしていません</small>
       <label for="f-asr">聞き取りの方式</label>
       <select id="f-asr">
         <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>
