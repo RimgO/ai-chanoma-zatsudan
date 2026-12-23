@@ -1039,7 +1039,7 @@ async function start() {
   try { const ae = asrEngine(); if (!S.demo) await startMic(); if (ae === 'sherpa') await startSherpa(); else connectAsr(); } // デモ収録中はマイクを開かず、合成した声を聞き取りに直接流す
   catch (e) { chip('#c-asr', false, '聞き取り: 使えません(文字入力のみ)'); note('聞き取りを始められません: ' + (e.message || e)); }
   if (cfg.aizuchi) loadClips();
-  if (cfg.gaze && S.caps.gaze) startGaze();
+  gaze.armed = false; gaze.autoListen = false;
   if (cfg.mode === 'talk') startTurn(null, { greet: true }); else setState('listening');
 }
 function stop() {
@@ -1050,7 +1050,7 @@ function stop() {
   $('#topics-leaves').querySelectorAll('.leaf.queued').forEach((n) => n.classList.remove('queued'));
   interrupt(); S.asrMode = 'off'; S.ws?.close(); S.pending = []; S.userSpeaking = false;
   mic?.stream.getTracks().forEach((t) => t.stop()); mic?.ctx.close(); mic = null;
-  stopGaze();
+  gaze.armed = false; gaze.lookSince = 0; // 手で終えた直後に、目線だけでまた始まらないようにする(いったん目を離すと再び有効)
   setState('idle'); refreshStatus();
 }
 $('#toggle').onclick = () => (S.on ? stop() : start());
@@ -1076,7 +1076,7 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
     localStorage.setItem('chanoma', JSON.stringify(cfg));
     if (key === 'place') { refreshToday(); refreshTopics(); }
     if (key === 'wxScene') drawWeather(S.wxNow);
-    if (key === 'gaze') { if (cfg.gaze && S.on && S.caps.gaze) startGaze(); else stopGaze(); }
+    if (key === 'gaze') { if (cfg.gaze && S.caps.gaze) startGaze(); else stopGaze(); }
     if (key === 'useGeo') { if (cfg.useGeo) cfg.geo = null; refreshToday().then(refreshTopics); }
     if (key === 'gen') refreshTopics();
     if (key === 'waitEnd' && cfg.waitEnd && S.held) resumeAi();
@@ -1090,8 +1090,8 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
 }
 // ---------- 目線と在席(「つづり」と同じ方式: ブラウザ内の MediaPipe Face Landmarker と内蔵カメラ) ----------
 // 映像は端末の中だけで処理し、保存も送信もしない。顔が30秒見つからなければ、話し相手から聞き役へ切り替える。
-const GAZE_AWAY_MS = 30000;
-const gaze = { on: false, video: null, stream: null, timer: null, det: null, lastSeen: 0, present: false, looking: false };
+const GAZE_AWAY_MS = 30000, GAZE_START_MS = 10000; // 30秒いなければ聞き役へ。10秒こちらを見ていれば話しはじめる
+const gaze = { on: false, video: null, stream: null, timer: null, det: null, lastSeen: 0, present: false, looking: false, lookSince: 0, armed: true, autoListen: false };
 let gazeDetP = null;
 function gazeDetector() {
   return gazeDetP ??= import('./vendor/mediapipe/vision_bundle.mjs').then(async (m) => {
@@ -1112,8 +1112,9 @@ function gazeRead(res) {
 }
 function gazeChip() {
   const c = $('#c-gaze'); c.hidden = !gaze.on; if (!gaze.on) return;
-  const away = performance.now() - gaze.lastSeen, left = Math.ceil((GAZE_AWAY_MS - away) / 1000);
-  c.textContent = gaze.present ? (gaze.looking ? '目線: こちらを見ています' : '目線: よそを見ています')
+  const now = performance.now(), away = now - gaze.lastSeen, left = Math.ceil((GAZE_AWAY_MS - away) / 1000);
+  const wait = gaze.lookSince && gaze.armed && (!S.on || gaze.autoListen) ? Math.ceil((GAZE_START_MS - (now - gaze.lookSince)) / 1000) : 0;
+  c.textContent = gaze.present ? (gaze.looking ? (wait > 0 ? `目線: こちらを見ています(あと${wait}秒で話しはじめます)` : '目線: こちらを見ています') : '目線: よそを見ています')
     : cfg.mode === 'talk' && S.on && left > 0 && away > 5000 ? `目線: 姿が見えません(あと${left}秒で聞き役へ)` : '目線: 姿が見えません';
   c.classList.toggle('ok', gaze.present && gaze.looking); c.classList.toggle('ng', !gaze.present);
 }
@@ -1127,8 +1128,22 @@ function gazeTick() {
     gaze.lastSeen = performance.now();
     st.setProperty('--gx', (-(r.x - 0.5) * 12).toFixed(1) + 'px'); st.setProperty('--gy', ((r.y - 0.5) * 8).toFixed(1) + 'px');
   } else { st.removeProperty('--gx'); st.removeProperty('--gy'); }
-  if (!r.present && S.on && cfg.mode === 'talk' && !S.demo && performance.now() - gaze.lastSeen > GAZE_AWAY_MS) {
-    setMode('listen'); note('カメラの前に30秒いなかったので、聞き役に切り替えました。');
+  const now = performance.now();
+  if (S.demo) return gazeChip();
+  if (cfg.mode === 'talk') gaze.autoListen = false;
+  if (!r.present && S.on && cfg.mode === 'talk' && now - gaze.lastSeen > GAZE_AWAY_MS) {
+    setMode('listen'); gaze.autoListen = true; note('カメラの前に30秒いなかったので、聞き役に切り替えました。');
+  }
+  // こちらを10秒見つづけたら話しはじめる。止まっているときは開始、不在で聞き役になっていたときは話し相手に戻す
+  if (r.present && r.looking) gaze.lookSince ||= now; else { gaze.lookSince = 0; gaze.armed = true; }
+  if (gaze.lookSince && gaze.armed && now - gaze.lookSince >= GAZE_START_MS && !gaze.starting) {
+    if (!S.on) {
+      gaze.starting = true; note('こちらを10秒見ていたので、話しはじめます。');
+      if (cfg.mode !== 'talk') setMode('talk');
+      Promise.resolve(start()).catch((e) => err(e.message || e)).finally(() => { gaze.starting = false; });
+    } else if (gaze.autoListen && cfg.mode === 'listen') {
+      gaze.autoListen = false; setMode('talk'); note('戻ってきたので、話し相手に戻りました。'); if (!S.turn) startTurn(null, { greet: true });
+    }
   }
   gazeChip();
 }
@@ -1140,8 +1155,8 @@ async function startGaze() {
       gaze.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false });
       gaze.video = Object.assign(document.createElement('video'), { srcObject: gaze.stream, muted: true, playsInline: true }); await gaze.video.play();
     }
-    if (!S.on || !cfg.gaze) { gaze.stream?.getTracks().forEach((t) => t.stop()); return; }
-    gaze.on = true; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 250); gazeChip();
+    if (!cfg.gaze) { gaze.stream?.getTracks().forEach((t) => t.stop()); return; }
+    gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 250); gazeChip();
   } catch (e) {
     gaze.stream?.getTracks().forEach((t) => t.stop()); gaze.stream = null;
     note('目線の検出を始められません: ' + (e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません。' : e.message || e));
@@ -1257,3 +1272,17 @@ renderDict(); updateLayaBadge();
 if (navigator.geolocation) $('#geo-row').hidden = false;
 refreshStatus().then(warmLlm); refreshToday(); refreshTopics();
 setInterval(refreshToday, 600e3); // 天気は10分ごとに取り直す
+// 起動後に、使う予定のモデルを先に読み込んでおく(「話しはじめる」を押してからの待ち時間を減らす)
+async function preload() {
+  await refreshStatus();
+  if (S.demo || S.on) return;
+  const jobs = [];
+  if (asrEngine() === 'sherpa') jobs.push(sherpaModule());
+  if (engine() === 'zen') jobs.push(loadZen());
+  if (cfg.gaze && S.caps.gaze) jobs.push(startGaze());
+  if (!jobs.length) return;
+  note('モデルを先に読み込んでいます…');
+  const r = await Promise.allSettled(jobs);
+  note(r.every((x) => x.status === 'fulfilled') ? 'モデルの読み込みが済みました。' : '一部のモデルは「話しはじめる」を押したときに読み込みます。');
+}
+setTimeout(preload, 800);

@@ -426,7 +426,7 @@
       <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
       <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"><span>現在地の天気を使う</span><small>位置は約1km単位に丸め、天気の取得だけに使います</small></label>
       <label class="check"><input type="checkbox" id="f-wx"><span>天気と時間帯を背景に映す</span></label>
-      <label class="check" id="gaze-row" hidden><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small>映像は端末の中だけで処理し、保存も送信もしません。30秒いないと聞き役に切り替えます</small></label>
+      <label class="check" id="gaze-row" hidden><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small>映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます</small></label>
       <label for="f-asr">聞き取りの方式</label>
       <select id="f-asr">
         <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>
