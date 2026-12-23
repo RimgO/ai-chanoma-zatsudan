@@ -110,6 +110,30 @@ function asrEngine() {
   if (cfg.asr === 'sherpa') return S.caps.sherpa ? 'sherpa' : 'off';
   return S.caps.sherpa ? 'sherpa' : S.caps.asr ? 'speech' : 'off'; // 自動: sherpa-onnx を優先し、無ければ speech.cpp
 }
+let zen = null; // { voice, ready: Promise<ZenTts> }
+function loadZen() {
+  if (zen?.voice === cfg.zenVoice) return zen.ready;
+  zen?.ready.then((t) => t.destroy()).catch(() => {});
+  const voice = cfg.zenVoice;
+  note('ZEN-TTS の声(' + voice + ')を読み込んでいます。初回は40MBほど受け取ります。');
+  const ready = import('./vendor/zen-tts/dist/index.js').then((m) =>
+    m.ZenTts.load({ modelsUrl: 'vendor/zen-tts/models', cpuWasmUrl: 'vendor/zen-tts/cpu/tts-cpu.wasm', model: m.ztmUrl(voice) }));
+  ready.then((t) => note('ZEN-TTS の準備ができました(' + t.backend + ')'), (e) => { err('ZEN-TTS を読み込めません: ' + (e.message || e)); if (zen?.ready === ready) zen = null; S.caps.zen = false; chip('#c-tts', false, '声: ブラウザ内蔵で代替'); $('#credit').hidden = true; });
+  zen = { voice, ready };
+  return ready;
+}
+async function zenSentence(turn, s) {
+  const tts = await loadZen();
+  const r = await tts.speak(s.text, { emotion: turn.emotion || EMO.穏やかに });
+  if (turn.abort.signal.aborted) return;
+  s.startAt = player.push(r.audio, r.sampleRate || 44100);
+  if (!S.held && !S.userSpeaking) setState('speaking');
+}
+function ttsRequest(text, signal) {
+  const body = { input: text, voice: cfg.voice || 'ono_anna', response_format: 'pcm' };
+  if (S.caps.tts) body.model = S.caps.tts;
+  return fetch('/speech/v1/audio/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+}
 async function ttsSentence(turn, s) {
   const sig = turn.abort.signal;
   if (sig.aborted) return;
