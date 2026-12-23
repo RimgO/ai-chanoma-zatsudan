@@ -1092,14 +1092,20 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
 // ---------- 目線と在席(「つづり」と同じ方式: ブラウザ内の MediaPipe Face Landmarker と内蔵カメラ) ----------
 // 映像は端末の中だけで処理し、保存も送信もしない。顔が30秒見つからなければ、話し相手から聞き役へ切り替える。
 const GAZE_AWAY_MS = 30000, GAZE_START_MS = 10000; // 30秒いなければ聞き役へ。10秒こちらを見ていれば話しはじめる
-const gaze = { on: false, video: null, stream: null, timer: null, det: null, lastSeen: 0, present: false, looking: false, lookSince: 0, armed: true, autoListen: false };
-let gazeDetP = null;
-function gazeDetector() {
-  return gazeDetP ??= import('./vendor/mediapipe/vision_bundle.mjs').then(async (m) => {
-    const files = await m.FilesetResolver.forVisionTasks('vendor/mediapipe/wasm');
-    return m.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: 'vendor/mediapipe/face_landmarker.task', delegate: 'GPU' },
-      runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
-  }).catch((e) => { gazeDetP = null; throw e; });
+const gaze = { on: false, win: null, timer: null, lastSeen: 0, present: false, looking: false, lookSince: 0, armed: true, autoListen: false };
+// MediaPipe は別の枠(gaze-frame.html)で動かす。聞き取りの sherpa-onnx と同じ window に置くと、どちらも window.Module を使って互いを壊すため
+let gazeFrameP = null;
+function gazeFrame() {
+  return gazeFrameP ??= new Promise((ok, ng) => {
+    const f = Object.assign(document.createElement('iframe'), { src: 'gaze-frame.html', title: '目線の検出', allow: 'camera' });
+    f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;left:-10px;top:-10px;width:4px;height:4px;border:0;opacity:0;pointer-events:none';
+    f.onerror = () => ng(new Error('目線の検出の枠を開けません'));
+    document.body.appendChild(f);
+    const t0 = performance.now(), wait = setInterval(() => {
+      if (f.contentWindow?.gazeReady) { clearInterval(wait); ok(f.contentWindow); }
+      else if (performance.now() - t0 > 20000) { clearInterval(wait); f.remove(); ng(new Error('目線の検出の部品を読み込めません')); }
+    }, 100);
+  }).catch((e) => { gazeFrameP = null; throw e; });
 }
 // 検出結果を「いるか・画面を見ているか・どこにいるか」に直す(テストから差し替えられるよう window.__gazeDetect を優先)
 function gazeRead(res) {
@@ -1132,8 +1138,8 @@ function gazeDebugDraw(r) {
   box.textContent = [
     '目線の確認',
     '設定    : ' + (cfg.gaze ? 'オン' : 'オフ(「カメラで目線と在席を見る」をオンにしてください)'),
-    'モデル  : ' + (!S.caps.gaze ? '未取得(npm install → npm start)' : gaze.det || window.__gazeDetect ? '読み込み済み' : gaze.error ? '失敗' : '読み込み中/未開始'),
-    'カメラ  : ' + (gaze.on ? `動作中 ${gaze.video?.videoWidth || '-'}x${gaze.video?.videoHeight || '-'} / ${f(gaze.fps, 1)}回毎秒` : gaze.error ? '使えません' : '停止'),
+    'モデル  : ' + (!S.caps.gaze ? '未取得(npm install → npm start)' : gaze.win || window.__gazeDetect ? '読み込み済み' : gaze.error ? '失敗' : '読み込み中/未開始'),
+    'カメラ  : ' + (gaze.on ? `動作中 ${(gaze.win?.gazeSize() || []).join('x') || '-'} / ${f(gaze.fps, 1)}回毎秒` : gaze.error ? '使えません' : '停止'),
     gaze.error ? 'エラー  : ' + gaze.error : null,
     '顔      : ' + (!gaze.on ? '-' : r?.present ? (r.looking ? 'あり(こちらを見ている)' : 'あり(よそを見ている)') : 'なし'),
     r?.present ? `顔の向き: 左右 ${f(r.yaw, 0)}° 上下 ${f(r.pitch, 0)}° / ずれ ${f(r.headX)} ${f(r.headY)}` : null,
@@ -1152,7 +1158,8 @@ function gazeChip() {
 function gazeTick() {
   if (!gaze.on) return;
   let r = { present: false };
-  try { r = window.__gazeDetect ? window.__gazeDetect() : gaze.video.readyState >= 2 ? gazeRead(gaze.det.detectForVideo(gaze.video, performance.now())) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } catch {}
+  try { if (window.__gazeDetect) r = window.__gazeDetect(); else { const res = gaze.win.gazeDetect(); r = res ? gazeRead(res) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } }
+  catch (e) { if (gaze.error !== String(e.message || e)) { gaze.error = String(e.message || e); note('目線の検出でエラー: ' + gaze.error); } }
   gaze.present = !!r.present; gaze.looking = !!r.looking;
   const tn = performance.now(); gaze.fps = gaze.tPrev ? 0.8 * (gaze.fps || 4) + 0.2 * (1000 / (tn - gaze.tPrev)) : 4; gaze.tPrev = tn;
   gazeDebugDraw(r);
@@ -1185,22 +1192,18 @@ async function startGaze() {
   gaze.error = '';
   try {
     if (!S.caps.gaze && !window.__gazeDetect) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
-    if (!window.__gazeDetect) {
-      gaze.det = await gazeDetector();
-      gaze.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false });
-      gaze.video = Object.assign(document.createElement('video'), { srcObject: gaze.stream, muted: true, playsInline: true }); await gaze.video.play();
-    }
-    if (!cfg.gaze) { gaze.stream?.getTracks().forEach((t) => t.stop()); return; }
+    if (!window.__gazeDetect) { const w = await gazeFrame(); await w.gazeInit(); gaze.win = w; }
+    if (!cfg.gaze) { gaze.win?.gazeStop(); return; }
     gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 250); gazeChip();
   } catch (e) {
-    gaze.stream?.getTracks().forEach((t) => t.stop()); gaze.stream = null;
-    gaze.error = e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません(ブラウザのサイト設定でカメラを許可してください)' : e.name === 'NotFoundError' ? 'カメラが見つかりません' : String(e.message || e);
+    try { gazeFrameP?.then((w) => w.gazeStop()).catch(() => {}); } catch {}
+    gaze.error = e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません(ブラウザのサイト設定でカメラを許可してください)' : e.name === 'NotFoundError' ? 'カメラが見つかりません' : String(e.message || e).split('\n')[0].slice(0, 160);
     note('目線の検出を始められません: ' + gaze.error); gazeDebugDraw();
   }
 }
 function stopGaze() {
   clearInterval(gaze.timer); gaze.on = false; gaze.present = false;
-  gaze.stream?.getTracks().forEach((t) => t.stop()); gaze.stream = null; gaze.video = null;
+  gaze.win?.gazeStop();
   $('#listener').style.removeProperty('--gx'); $('#listener').style.removeProperty('--gy'); gazeChip(); gazeDebugDraw();
 }
 

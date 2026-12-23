@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>目線の検出</title></head>
+<body>
+<!-- 目線の検出(MediaPipe)だけを動かす枠。聞き取り(sherpa-onnx)と同じページで動かすと、
+     どちらも window.Module を使うため互いを壊す。別の枠に分けて、それぞれの window で動かす。 -->
+<script type="module">
+import { FilesetResolver, FaceLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
+let det = null, video = null, stream = null;
+window.gazeInit = async () => {
+  if (!det) {
+    const files = await FilesetResolver.forVisionTasks('vendor/mediapipe/wasm');
+    det = await FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: 'vendor/mediapipe/face_landmarker.task', delegate: 'GPU' },
+      runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
+  }
+  if (!stream) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false });
+    video = Object.assign(document.createElement('video'), { srcObject: stream, muted: true, playsInline: true });
+    document.body.appendChild(video); await video.play();
+  }
+};
+// まだ映像が来ていなければ null を返す
+window.gazeDetect = () => (video && video.readyState >= 2 ? det.detectForVideo(video, performance.now()) : null);
+window.gazeSize = () => (video ? [video.videoWidth, video.videoHeight] : [0, 0]);
+window.gazeStop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; video?.remove(); video = null; };
+window.gazeReady = true;
+</script>
+</body>
+</html>
