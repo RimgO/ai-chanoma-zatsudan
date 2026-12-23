@@ -146,6 +146,7 @@
   #cal-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; max-width: min(520px, 80vw); text-align: center; font-family: var(--serif); font-size: 22px; line-height: 1.8; pointer-events: none; }
   #cal-msg small { display: block; font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
   #cal-target { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 4px solid var(--you); background: radial-gradient(circle, var(--you) 0 6px, transparent 7px); padding: 0; cursor: pointer; transition: left .25s, top .25s; }
+  #cal-target.busy { animation: cal-busy 1s linear both; } @keyframes cal-busy { from { box-shadow: 0 0 0 26px color-mix(in srgb, var(--you) 30%, transparent); } to { box-shadow: 0 0 0 0 color-mix(in srgb, var(--you) 30%, transparent); } }
   #cal-target:focus-visible { outline: 3px solid var(--ai); outline-offset: 4px; }
   /* 目線の確認用: 見ているおおよその位置の印と、検出の状態 */
   #gaze-dot { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid var(--you); background: color-mix(in srgb, var(--you) 25%, transparent); pointer-events: none; z-index: 50; transition: transform .12s linear, opacity .3s; }
@@ -366,6 +367,7 @@
       <span class="chip" id="c-tts">声: 確認中</span>
       <span class="chip" id="c-llm">頭脳: 確認中</span>
       <span class="chip" id="c-gaze" hidden></span>
+      <span class="chip" id="c-mouth" hidden></span>
     </div>
   </header>
 
