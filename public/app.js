@@ -7,7 +7,7 @@ const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふう�
 
 const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
 const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
-const cfg = Object.assign({ scene: 'chashitsu', wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
+const cfg = Object.assign({ scene: 'chashitsu', gaze: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 if (cfg.asr === 'moonshine') cfg.asr = 'auto';
 if (cfg.tts === 'moonshine') cfg.tts = 'auto';
@@ -955,7 +955,8 @@ $('#sel-form').onsubmit = (e) => {
 async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
-    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, laya: !!st.laya?.ok };
+    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, laya: !!st.laya?.ok };
+    $('#gaze-row').hidden = !S.caps.gaze;
     updateLayaBadge();
     const ae = asrEngine();
     if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
@@ -1038,6 +1039,7 @@ async function start() {
   try { const ae = asrEngine(); if (!S.demo) await startMic(); if (ae === 'sherpa') await startSherpa(); else connectAsr(); } // デモ収録中はマイクを開かず、合成した声を聞き取りに直接流す
   catch (e) { chip('#c-asr', false, '聞き取り: 使えません(文字入力のみ)'); note('聞き取りを始められません: ' + (e.message || e)); }
   if (cfg.aizuchi) loadClips();
+  if (cfg.gaze && S.caps.gaze) startGaze();
   if (cfg.mode === 'talk') startTurn(null, { greet: true }); else setState('listening');
 }
 function stop() {
@@ -1048,6 +1050,7 @@ function stop() {
   $('#topics-leaves').querySelectorAll('.leaf.queued').forEach((n) => n.classList.remove('queued'));
   interrupt(); S.asrMode = 'off'; S.ws?.close(); S.pending = []; S.userSpeaking = false;
   mic?.stream.getTracks().forEach((t) => t.stop()); mic?.ctx.close(); mic = null;
+  stopGaze();
   setState('idle'); refreshStatus();
 }
 $('#toggle').onclick = () => (S.on ? stop() : start());
@@ -1065,7 +1068,7 @@ $('#textform').onsubmit = async (e) => {
   }
   sendUserText(text);
 };
-for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
   const el = $(id), isCheck = el.type === 'checkbox';
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
@@ -1073,6 +1076,7 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
     localStorage.setItem('chanoma', JSON.stringify(cfg));
     if (key === 'place') { refreshToday(); refreshTopics(); }
     if (key === 'wxScene') drawWeather(S.wxNow);
+    if (key === 'gaze') { if (cfg.gaze && S.on && S.caps.gaze) startGaze(); else stopGaze(); }
     if (key === 'useGeo') { if (cfg.useGeo) cfg.geo = null; refreshToday().then(refreshTopics); }
     if (key === 'gen') refreshTopics();
     if (key === 'waitEnd' && cfg.waitEnd && S.held) resumeAi();
@@ -1084,6 +1088,71 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
     if (key === 'aizuchi' && cfg.aizuchi && S.on) loadClips();
   };
 }
+// ---------- 目線と在席(「つづり」と同じ方式: ブラウザ内の MediaPipe Face Landmarker と内蔵カメラ) ----------
+// 映像は端末の中だけで処理し、保存も送信もしない。顔が30秒見つからなければ、話し相手から聞き役へ切り替える。
+const GAZE_AWAY_MS = 30000;
+const gaze = { on: false, video: null, stream: null, timer: null, det: null, lastSeen: 0, present: false, looking: false };
+let gazeDetP = null;
+function gazeDetector() {
+  return gazeDetP ??= import('./vendor/mediapipe/vision_bundle.mjs').then(async (m) => {
+    const files = await m.FilesetResolver.forVisionTasks('vendor/mediapipe/wasm');
+    return m.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: 'vendor/mediapipe/face_landmarker.task', delegate: 'GPU' },
+      runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
+  }).catch((e) => { gazeDetP = null; throw e; });
+}
+// 検出結果を「いるか・画面を見ているか・どこにいるか」に直す(テストから差し替えられるよう window.__gazeDetect を優先)
+function gazeRead(res) {
+  const lm = res?.faceLandmarks?.[0];
+  if (!lm) return { present: false };
+  const m = res.facialTransformationMatrixes?.[0]?.data, deg = 180 / Math.PI;
+  const yaw = m ? Math.atan2(m[8], m[10]) * deg : 0, pitch = m ? Math.asin(Math.max(-1, Math.min(1, -m[9]))) * deg : 0;
+  const bs = Object.fromEntries((res.faceBlendshapes?.[0]?.categories || []).map((c) => [c.categoryName, c.score]));
+  const side = Math.max(bs.eyeLookOutLeft || 0, bs.eyeLookOutRight || 0), down = Math.max(bs.eyeLookDownLeft || 0, bs.eyeLookDownRight || 0);
+  return { present: true, x: lm[1].x, y: lm[1].y, looking: Math.abs(yaw) < 25 && Math.abs(pitch) < 22 && side < 0.6 && down < 0.75 };
+}
+function gazeChip() {
+  const c = $('#c-gaze'); c.hidden = !gaze.on; if (!gaze.on) return;
+  const away = performance.now() - gaze.lastSeen, left = Math.ceil((GAZE_AWAY_MS - away) / 1000);
+  c.textContent = gaze.present ? (gaze.looking ? '目線: こちらを見ています' : '目線: よそを見ています')
+    : cfg.mode === 'talk' && S.on && left > 0 && away > 5000 ? `目線: 姿が見えません(あと${left}秒で聞き役へ)` : '目線: 姿が見えません';
+  c.classList.toggle('ok', gaze.present && gaze.looking); c.classList.toggle('ng', !gaze.present);
+}
+function gazeTick() {
+  if (!gaze.on) return;
+  let r = { present: false };
+  try { r = window.__gazeDetect ? window.__gazeDetect() : gaze.video.readyState >= 2 ? gazeRead(gaze.det.detectForVideo(gaze.video, performance.now())) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } catch {}
+  gaze.present = !!r.present; gaze.looking = !!r.looking;
+  const st = $('#listener').style;
+  if (r.present) { // 相手のいる方へ目を向ける(カメラの映像は左右が逆なので反転する)
+    gaze.lastSeen = performance.now();
+    st.setProperty('--gx', (-(r.x - 0.5) * 12).toFixed(1) + 'px'); st.setProperty('--gy', ((r.y - 0.5) * 8).toFixed(1) + 'px');
+  } else { st.removeProperty('--gx'); st.removeProperty('--gy'); }
+  if (!r.present && S.on && cfg.mode === 'talk' && !S.demo && performance.now() - gaze.lastSeen > GAZE_AWAY_MS) {
+    setMode('listen'); note('カメラの前に30秒いなかったので、聞き役に切り替えました。');
+  }
+  gazeChip();
+}
+async function startGaze() {
+  if (gaze.on || S.demo) return;
+  try {
+    if (!window.__gazeDetect) {
+      gaze.det = await gazeDetector();
+      gaze.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false });
+      gaze.video = Object.assign(document.createElement('video'), { srcObject: gaze.stream, muted: true, playsInline: true }); await gaze.video.play();
+    }
+    if (!S.on || !cfg.gaze) { gaze.stream?.getTracks().forEach((t) => t.stop()); return; }
+    gaze.on = true; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 250); gazeChip();
+  } catch (e) {
+    gaze.stream?.getTracks().forEach((t) => t.stop()); gaze.stream = null;
+    note('目線の検出を始められません: ' + (e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません。' : e.message || e));
+  }
+}
+function stopGaze() {
+  clearInterval(gaze.timer); gaze.on = false; gaze.present = false;
+  gaze.stream?.getTracks().forEach((t) => t.stop()); gaze.stream = null; gaze.video = null;
+  $('#listener').style.removeProperty('--gx'); $('#listener').style.removeProperty('--gy'); gazeChip();
+}
+
 // ---------- デモ収録(アドレスに ?demo を付けたときだけ出る) ----------
 // 相手役の声も ZEN-TTS で合成し、その音を聞き取りへ直接流す。聞き取り・返事・読み上げは本番と同じ処理を通る。
 // 画面(このタブ)と出ている音を1本の動画に収め、場面の開始時刻を JSON で添える。

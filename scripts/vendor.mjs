@@ -21,6 +21,25 @@ function copy(src, name, parts) {
   console.log(`[vendor] public/vendor/${name} を用意しました`);
 }
 
+// MediaPipe Face Landmarker(目線と在席の検出): Apache 2.0。実行ファイルは npm から写し、モデル(約4MB)は配布元から取得する。
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+async function mediapipe() {
+  const dst = path.join(vendorDir, 'mediapipe'), model = path.join(dst, 'face_landmarker.task');
+  if (onlyMissing && fs.existsSync(model) && fs.existsSync(path.join(dst, 'vision_bundle.mjs'))) return;
+  const src = path.join(root, 'node_modules', '@mediapipe', 'tasks-vision');
+  if (!fs.existsSync(src)) return console.warn('[vendor] MediaPipe: 先に `npm install` を実行してください。');
+  fs.mkdirSync(dst, { recursive: true });
+  fs.copyFileSync(path.join(src, 'vision_bundle.mjs'), path.join(dst, 'vision_bundle.mjs'));
+  fs.cpSync(path.join(src, 'wasm'), path.join(dst, 'wasm'), { recursive: true, filter: (f) => !/mask_tracker/.test(f) });
+  try {
+    if (!fs.existsSync(model)) {
+      const r = await fetch(FACE_MODEL); if (!r.ok) throw new Error('HTTP ' + r.status);
+      fs.writeFileSync(model, Buffer.from(await r.arrayBuffer()));
+    }
+    console.log('[vendor] public/vendor/mediapipe を用意しました');
+  } catch (e) { console.warn(`[vendor] MediaPipe のモデルを取得できませんでした(${e.message})。目線の検出は使えません。`); }
+}
+
 function zenTts() {
   if (onlyMissing && ready('zen-tts')) return;
   const tsc = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
@@ -45,3 +64,4 @@ function zenTts() {
 
 fs.rmSync(path.join(vendorDir, 'moonshine'), { recursive: true, force: true }); // 以前の版が置いた Moonshine を片付ける
 zenTts();
+await mediapipe();

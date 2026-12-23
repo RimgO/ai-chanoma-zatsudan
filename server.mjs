@@ -798,7 +798,7 @@ async function handleDictImport(req, res, name) {
 }
 
 // ---------- ルーティング ----------
-const MIME = { '.data': 'application/octet-stream', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.task': 'application/octet-stream', '.data': 'application/octet-stream', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const server = http.createServer(async (req, res) => {
   // ブラウザ内の音声エンジン(WASM)がマルチスレッドで動けるよう、ページを cross-origin isolated にする
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
@@ -810,7 +810,7 @@ const server = http.createServer(async (req, res) => {
       const zen = fs.existsSync(path.join(PUBLIC, 'vendor', 'zen-tts', 'dist', 'index.js'));
       const sherpaDir = path.join(PUBLIC, 'vendor', 'sherpa-ja');
       const sherpa = fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-wasm-main-vad-asr.js')) && { onlineStream: fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-online-stream.js')) };
-      return json(res, 200, { speech, llm, laya, zen, sherpa, defaultPlace: DEFAULT_PLACE });
+      return json(res, 200, { speech, llm, laya, zen, sherpa, gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE });
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);

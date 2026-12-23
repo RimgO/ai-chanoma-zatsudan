@@ -154,6 +154,7 @@
   @keyframes ear-l { from { transform: none; } to { transform: translateX(-3px) rotate(-7deg) scale(1.08); } }
   @keyframes ear-r { from { transform: none; } to { transform: translateX(3px) rotate(7deg) scale(1.08); } }
   .face .feat { fill: var(--ink); }
+  #fEyes > * { transform: translate(var(--gx, 0px), var(--gy, 0px)); transition: transform .25s ease-out; } /* カメラで見た相手のいる方へ目を向ける */
   .face .line { stroke: var(--ink); fill: none; stroke-linecap: round; }
   @keyframes nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
   @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
@@ -345,6 +346,7 @@
       <span class="chip" id="c-asr">聞き取り: 確認中</span>
       <span class="chip" id="c-tts">声: 確認中</span>
       <span class="chip" id="c-llm">頭脳: 確認中</span>
+      <span class="chip" id="c-gaze" hidden></span>
     </div>
   </header>
 
@@ -422,6 +424,7 @@
       <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
       <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"> 現在地の天気を使う(位置は約1km単位に丸め、天気の取得だけに使う)</label>
       <label class="check"><input type="checkbox" id="f-wx"> 天気と時間帯を背景に映す</label>
+      <label class="check" id="gaze-row" hidden><input type="checkbox" id="f-gaze"> カメラで目線と在席を見る(映像は端末の中だけで処理し、保存も送信もしない。30秒いないと聞き役に切り替える)</label>
       <label for="f-asr">聞き取りの方式</label>
       <select id="f-asr">
         <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>

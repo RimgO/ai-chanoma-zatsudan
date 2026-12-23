@@ -11,6 +11,7 @@
     "vendor:sherpa": "node scripts/vendor-sherpa.mjs"
   },
   "devDependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
     "typescript": "^7.0.2"
   }
 }
