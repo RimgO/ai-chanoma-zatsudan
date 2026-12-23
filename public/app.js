@@ -1239,7 +1239,8 @@ async function demogSync() { // 設定と目線の検出の状態に合わせて
 // 画面の9か所に順に印を出す。印を見ながらクリックしてもらい、そのときの顔の向きと目の動きを集めて、
 // 「向き・目の動き → 画面上の位置」の一次式を最小二乗で求める。結果は端末に保存する。
 const gazeFeat = (r) => (r.ix != null ? [1, r.headX, r.headY, r.ix, r.iy] : [1, r.headX, r.headY, -r.eyeL / 3 + 0.5, -r.eyeU / 5]); // 顔の向きと黒目の位置
-const CAL_V = 2, CAL_MS = 1000; // 1点につき1秒ぶん集める
+const CAL_V = 2, CAL_MS = 1500; // 1点につき1.5秒ぶん集める
+const CAL_MOVE_EYE = 0.012, CAL_MOVE_HEAD = 0.015; // 見つめているあいだに、黒目の位置・顔の向きがこれ以上動いたら、その点をやり直す
 const CAL_POINTS = [[.5, .5], [.1, .1], [.9, .1], [.9, .9], [.1, .9], [.5, .1], [.9, .5], [.5, .9], [.1, .5], [.3, .3], [.7, .3], [.7, .7], [.3, .7]];
 function solveRidge(X, y, lam = 1e-4) { // (XᵀX + λI) w = Xᵀy を消去法で解く
   const n = X[0].length, A = Array.from({ length: n }, (_, i) => Array.from({ length: n + 1 }, (_, j) => j === n ? X.reduce((a, row, k) => a + row[i] * y[k], 0) : X.reduce((a, row) => a + row[i] * row[j], 0) + (i === j && i > 0 ? lam : 0)));
@@ -1252,43 +1253,53 @@ function solveRidge(X, y, lam = 1e-4) { // (XᵀX + λI) w = Xᵀy を消去法�
 }
 function calNote() {
   const c = cfg.gazeCal;
-  $('#cal-note').textContent = c ? `位置合わせ済み(${c.at}、${c.n}点、ずれの目安 約${c.err}%)。座る位置や画面の大きさを変えたら、やり直してください` : 'まだ位置合わせをしていません。印はおおよその位置に出ます';
+  $('#cal-note').textContent = c ? `位置合わせ済み(${c.at}、${c.n}点)。ずれの目安: 当てはめ 約${c.err}% / 未知の点 約${c.loo ?? '-'}% / ふらつき 約${c.jit ?? '-'}%(画面の大きさに対する割合)。座る位置や画面の大きさを変えたら、やり直してください` : 'まだ位置合わせをしていません。印はおおよその位置に出ます';
   $('#cal-clear').disabled = !c;
 }
 function calShow() {
   const [x, y] = CAL_POINTS[gaze.cal.i], t = $('#cal-target');
   t.style.left = x * 100 + '%'; t.style.top = y * 100 + '%';
   t.classList.remove('busy');
-  $('#cal-msg').innerHTML = `赤い印を見ながら、印をクリックしてください<small>${gaze.cal.i + 1} / ${CAL_POINTS.length} ・ クリックしたあと1秒、そのまま見つづけます ・ Esc でやめる</small>`;
+  $('#cal-msg').innerHTML = `赤い印を見ながら、印をクリックしてください<small>${gaze.cal.i + 1} / ${CAL_POINTS.length} ・ クリックしたあと1.5秒、目を動かさずに見つづけます ・ Esc でやめる</small>`;
 }
 function calEnd(msg) { gaze.cal = null; $('#cal').hidden = true; if (msg) note(msg); calNote(); gazeDebugDraw(); }
 async function calStart() {
   if (!cfg.gaze) { cfg.gaze = true; $('#f-gaze').checked = true; localStorage.setItem('chanoma', JSON.stringify(cfg)); }
   if (!gaze.on) await startGaze();
   if (!gaze.on) return note('位置合わせを始められません。目線の検出が動いていません。');
-  gaze.cal = { i: 0, X: [], tx: [], ty: [], buf: [], until: 0 }; $('#cal').hidden = false; calShow(); $('#cal-target').focus();
+  gaze.cal = { i: 0, X: [], S: [], tx: [], ty: [], buf: [], until: 0 }; $('#cal').hidden = false; calShow(); $('#cal-target').focus();
 }
 $('#cal-target').onclick = () => { // クリックから1秒、印を見ているあいだの値を集める
   const c = gaze.cal; if (!c || c.until) return;
   c.buf = []; c.until = performance.now() + CAL_MS; $('#cal-target').classList.add('busy');
   $('#cal-msg').innerHTML = `そのまま印を見つづけてください<small>${c.i + 1} / ${CAL_POINTS.length}</small>`;
 };
-function calTake() { // 集めた値の中央値を使う(まばたきや一瞬の目移りを捨てる)。ばらつきが大きければ、その点をやり直す
+function calTake() { // 集めた値の中央値を使う。見つめているあいだに目や顔が動いていたら、その点をやり直す
   const c = gaze.cal, buf = c.buf; c.until = 0; $('#cal-target').classList.remove('busy');
   const retry = (m) => { $('#cal-msg').innerHTML = `${m}<small>${c.i + 1} / ${CAL_POINTS.length} ・ もう一度、印を見ながらクリックしてください</small>`; };
-  if (buf.length < 6) return retry('顔か目が見えていませんでした');
-  const col = (k) => buf.map((f) => f[k]).sort((a, b) => a - b), med = buf[0].map((_, k) => { const v = col(k); return v[v.length >> 1]; });
-  const spread = (k) => { const v = col(k); return v[Math.floor(v.length * 0.85)] - v[Math.floor(v.length * 0.15)]; };
-  if (spread(3) > 0.08 || spread(4) > 0.08 || spread(1) > 0.06) return retry('途中で目か顔が動きました');
+  if (buf.length < 9) return retry('顔か目が見えていませんでした');
+  const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1], col = (rows, k) => rows.map((f) => f[k]);
+  const med = buf[0].map((_, k) => median(col(buf, k)));
+  // 動いたかどうか: 1.5秒を3つに分け、それぞれの中央値のずれを見る(一瞬の目移りも、ゆっくりした流れも拾う)。細かいふらつきは中央値で消えるので引っかからない
+  const n3 = Math.floor(buf.length / 3), parts = [buf.slice(0, n3), buf.slice(n3, 2 * n3), buf.slice(2 * n3)];
+  const move = (k) => { const m = parts.map((p) => median(col(p, k))); return Math.max(...m) - Math.min(...m); };
+  const eyeMove = Math.max(move(3), move(4)), headMove = Math.max(move(1), move(2));
+  if (eyeMove > CAL_MOVE_EYE) return retry(`途中で目線が動きました(動き ${eyeMove.toFixed(3)})`);
+  if (headMove > CAL_MOVE_HEAD) return retry(`途中で顔が動きました(動き ${headMove.toFixed(3)})`);
   const [x, y] = CAL_POINTS[c.i];
-  c.X.push(med); c.tx.push(x); c.ty.push(y); c.i++;
+  c.X.push(med); c.S.push(buf); c.tx.push(x); c.ty.push(y); c.i++;
   if (c.i < CAL_POINTS.length) return calShow();
   const wx = solveRidge(c.X, c.tx), wy = solveRidge(c.X, c.ty);
   if (!wx || !wy) return calEnd('位置合わせに失敗しました。もう一度お試しください。');
-  const dot = (w, f) => w.reduce((a, v, i) => a + v * f[i], 0), err = Math.sqrt(c.X.reduce((a, f, k) => a + (dot(wx, f) - c.tx[k]) ** 2 + (dot(wy, f) - c.ty[k]) ** 2, 0) / c.X.length);
+  const dot = (w, f) => w.reduce((a, v, i) => a + v * f[i], 0), rms = (e) => Math.sqrt(e.reduce((a, v) => a + v, 0) / e.length), pct = (v) => Math.round(v * 100);
+  // ずれの目安を3つ出す。当てはめ=合わせた点でのずれ / 未知の点=1点を抜いて合わせ、その点を当てたときのずれ(実際の使い心地に近い) / ふらつき=見つめているあいだの印の揺れ
+  const fit = rms(c.X.map((f, k) => (dot(wx, f) - c.tx[k]) ** 2 + (dot(wy, f) - c.ty[k]) ** 2));
+  const loo = rms(c.X.map((f, k) => { const X = c.X.filter((_, q) => q !== k), ax = solveRidge(X, c.tx.filter((_, q) => q !== k)), ay = solveRidge(X, c.ty.filter((_, q) => q !== k)); return ax && ay ? (dot(ax, f) - c.tx[k]) ** 2 + (dot(ay, f) - c.ty[k]) ** 2 : 0; }));
+  const sd = (v) => { const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
+  const jit = median(c.S.map((rows) => Math.hypot(sd(rows.map((f) => dot(wx, f))), sd(rows.map((f) => dot(wy, f))))));
   const d = new Date(), at = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  cfg.gazeCal = { v: CAL_V, wx, wy, n: c.X.length, err: Math.round(err * 100), at }; localStorage.setItem('chanoma', JSON.stringify(cfg)); gaze.sx = gaze.sy = null; gaze.fx = gaze.fy = null;
-  calEnd(`目線の位置合わせが済みました(ずれの目安 約${cfg.gazeCal.err}%)。`);
+  cfg.gazeCal = { v: CAL_V, wx, wy, n: c.X.length, err: pct(fit), loo: pct(loo), jit: pct(jit), at }; localStorage.setItem('chanoma', JSON.stringify(cfg)); gaze.sx = gaze.sy = null; gaze.fx = gaze.fy = null;
+  calEnd(`目線の位置合わせが済みました(当てはめ 約${pct(fit)}% / 未知の点 約${pct(loo)}% / ふらつき 約${pct(jit)}%)。`);
 }
 $('#cal-start').onclick = () => calStart();
 $('#cal-clear').onclick = () => { cfg.gazeCal = null; localStorage.setItem('chanoma', JSON.stringify(cfg)); gaze.sx = gaze.sy = null; calEnd('目線の位置合わせを消しました。'); };
@@ -1312,7 +1323,7 @@ function gazeDebugDraw(r) {
     r?.present ? `黒目    : 左右 ${f(r.ix, 3)} 上下 ${f(r.iy, 3)}` + (r.blink ? '(まばたき)' : '') : null,
     r?.present ? `印の位置: 横 ${f(r.px * 100, 0)}% 縦 ${f(r.py * 100, 0)}%` : null,
     r?.present && Number.isFinite(r.mouth) ? `口      : ${gaze.mouthMoving ? '動いている' : '止まっている'}(開き ${f(r.mouth)})` + (cfg.lipGate ? (gaze.muted ? ' → 聞き取りを止めています' : ' → 聞き取り中') : '') : null,
-    '位置合わせ: ' + (cfg.gazeCal ? `済み(${cfg.gazeCal.at}、${cfg.gazeCal.n}点)` : 'なし'),
+    '位置合わせ: ' + (cfg.gazeCal ? `済み(${cfg.gazeCal.at}、${cfg.gazeCal.n}点) 当てはめ${cfg.gazeCal.err}% 未知の点${cfg.gazeCal.loo ?? '-'}% ふらつき${cfg.gazeCal.jit ?? '-'}%` : 'なし'),
   ].filter(Boolean).join('\n');
 }
 function gazeChip() {
