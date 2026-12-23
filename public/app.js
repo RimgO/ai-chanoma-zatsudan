@@ -1163,7 +1163,7 @@ function gazePoint(r) {
   if (ok) {
     if (gaze.cal?.until) { gaze.cal.buf.push(gazeFeat(r)); if (Number.isFinite(r.fcx)) gaze.cal.hbuf.push([r.fcx, r.fcy, r.fw]); } // 位置合わせの計測中
     gazeDrift(r, now);
-    if (cfg.gazeCal) { const c = cfg.gazeCal, f = gazeFeat(r), dot = (w) => w.reduce((a, v, i) => a + v * f[i], 0); r.px = Math.max(0, Math.min(1, dot(c.wx))); r.py = Math.max(0, Math.min(1, dot(c.wy))); }
+    if (cfg.gazeCal && !gaze.sim) { const c = cfg.gazeCal, f = gazeFeat(r), dot = (w) => w.reduce((a, v, i) => a + v * f[i], 0); r.px = Math.max(0, Math.min(1, dot(c.wx))); r.py = Math.max(0, Math.min(1, dot(c.wy))); }
     if (Number.isFinite(r.px)) { gaze.fx ||= oneEuro(); gaze.fy ||= oneEuro(); gaze.sx = gaze.fx(r.px, now); gaze.sy = gaze.fy(r.py, now); }
   }
   if (gaze.cal?.until && now >= gaze.cal.until) calTake();
@@ -1181,7 +1181,7 @@ function gazePoint(r) {
   }
   // 葉は少し広めに当たりを取る。重なったら中心が近いほうを選ぶ
   let hit = null, best = 1e9, near = false;
-  if (has && cfg.mode === 'talk' && !S.demo && !gaze.cal) {
+  if (has && cfg.mode === 'talk' && !(S.demo && !gaze.sim) && !gaze.cal) {
     const pb = $('#topics-branch').getBoundingClientRect();
     near = x > pb.left - 60 && x < pb.right + 60 && y > pb.top - 60 && y < pb.bottom + 60;
     for (const el of [...$('#topics-leaves').querySelectorAll('.leaf'), $('#topics-refresh')]) {
@@ -1229,7 +1229,7 @@ async function demogTick() {
   if (!gaze.on || !gaze.present || demog.busy) return;
   demog.busy = true;
   try {
-    const r = window.__demogRead ? await window.__demogRead() : await gaze.win.demogRead();
+    const r = gaze.simAge ? { age: gaze.simAge + (Math.random() - 0.5) * 4, gender: 'male', p: 0.5 } : window.__demogRead ? await window.__demogRead() : await gaze.win.demogRead();
     if (r && Number.isFinite(r.age)) {
       demog.ages.push(r.age); if (demog.ages.length > 15) demog.ages.shift();
       demog.g.push((r.gender === 'male' ? 1 : -1) * (r.p ?? 1)); if (demog.g.length > 15) demog.g.shift();
@@ -1248,7 +1248,7 @@ async function demogSync() { // 設定と目線の検出の状態に合わせて
   clearInterval(demog.timer); demog.timer = null;
   if (!want) { demog.ages = []; demog.g = []; demog.age = demog.gender = ''; return demogChip(); }
   try {
-    if (!window.__demogRead) {
+    if (!window.__demogRead && !gaze.simAge) {
       if (!S.caps.demog) throw new Error('推定のモデルがまだ取得されていません(npm install → npm start をやり直してください)');
       if (!demog.loaded) { await gaze.win.demogInit(); demog.loaded = true; }
     }
@@ -1392,7 +1392,7 @@ function gazeChip() {
 function gazeTick() {
   if (!gaze.on) return;
   let r = { present: false };
-  try { if (window.__gazeDetect) r = window.__gazeDetect(); else { const res = gaze.win.gazeDetect(); r = res ? gazeRead(res) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } }
+  try { if (gaze.sim) r = gaze.sim(); else if (window.__gazeDetect) r = window.__gazeDetect(); else { const res = gaze.win.gazeDetect(); r = res ? gazeRead(res) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } }
   catch (e) { if (gaze.error !== String(e.message || e)) { gaze.error = String(e.message || e); note('目線の検出でエラー: ' + gaze.error); } }
   gaze.present = !!r.present; gaze.looking = !!r.looking;
   { // 口の動き: 開きが変わったか、大きく開いていれば「動いている」。止まってから1.2秒は動いている扱いにして、言葉の切れ目で途切れないようにする
@@ -1409,7 +1409,7 @@ function gazeTick() {
     st.setProperty('--gx', (-(r.x - 0.5) * 12).toFixed(1) + 'px'); st.setProperty('--gy', ((r.y - 0.5) * 8).toFixed(1) + 'px');
   } else { st.removeProperty('--gx'); st.removeProperty('--gy'); }
   const now = performance.now();
-  if (S.demo) return gazeChip();
+  if (S.demo && !gaze.sim) return gazeChip();
   if (cfg.mode === 'talk') gaze.autoListen = false;
   // 話し相手のあいだだけ数える。AIが話しているあいだは、口が閉じていて当然なので数え直す
   const talking = S.on && cfg.mode === 'talk';
@@ -1442,11 +1442,11 @@ function gazeTick() {
   gazeChip();
 }
 async function startGaze() {
-  if (gaze.on || S.demo) return;
+  if (gaze.on || (S.demo && !gaze.sim)) return;
   gaze.error = '';
   try {
-    if (!S.caps.gaze && !window.__gazeDetect) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
-    if (!window.__gazeDetect) { const w = await gazeFrame(); await (cfg.gazeHi ? w.gazeInit(640, 480) : w.gazeInit(320, 240)); gaze.win = w; }
+    if (!S.caps.gaze && !window.__gazeDetect && !gaze.sim) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
+    if (!window.__gazeDetect && !gaze.sim) { const w = await gazeFrame(); await (cfg.gazeHi ? w.gazeInit(640, 480) : w.gazeInit(320, 240)); gaze.win = w; }
     if (!cfg.gaze) { gaze.win?.gazeStop(); return; }
     gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 40); // 毎秒25回
     demogSync();
@@ -1505,7 +1505,9 @@ async function runDemo() {
     await refreshStatus();
     if (!S.caps.zen) throw new Error('ZEN-TTS が用意されていません(npm start で取得されます)');
     btn.disabled = true; btn.textContent = '準備中…';
-    Object.assign(cfg, { mode: 'talk', scene: 'chashitsu', tts: 'zen', face: true, wxScene: true, nudge: false, waitEnd: false, aizuchi: false });
+    Object.assign(cfg, { mode: 'talk', scene: 'chashitsu', tts: 'zen', face: true, wxScene: true, nudge: false, waitEnd: false, aizuchi: false,
+      gaze: true, gazeDebug: false, gazeCal: null, lipGate: false, ageEst: !!script.gaze?.age, genderEst: false });
+    stopGaze();
     document.body.dataset.scene = cfg.scene; setMode('talk'); S.demo = true; S.history = [];
     player ??= new Player(); await player.ctx.resume();
     note('デモ: 声を読み込んでいます(' + me + ' / ' + friend + ' / ' + cfg.zenVoice + ')');
@@ -1516,13 +1518,45 @@ async function runDemo() {
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     document.body.classList.add('demo-rec'); await sleep(600);
     rec.start(1000); rec.t0 = performance.now(); btn.textContent = '収録中…';
-    demoSay.onStart = (sec) => mark('voice', sec.toFixed(2)); // 相手役の声が実際に鳴り始めた時刻と長さ(秒)
 
     // 1) 話し相手: 実際の天気の茶室で雑談する
-    mark('scene', 'talk');
-    await start();
-    await waitFor(() => S.turn, 15000); await waitFor(() => !S.turn && !out.busy(), 120000); await sleep(800);
-    for (const line of script.talk) await demoTalk(mark, me, line);
+    // 目線・在席・年代は、カメラを使わずに台本どおりの値で再現する(動画には「再現」と明記すること)。判定や切り替えは本番と同じ処理を通る
+    const sim = { present: true, looking: true, tx: 0.5, ty: 0.42, x: 0.5, y: 0.42, mouth: false };
+    gaze.sim = () => {
+      if (!sim.present) return { present: false };
+      sim.x += (sim.tx - sim.x) * 0.1; sim.y += (sim.ty - sim.y) * 0.1; // 目を移すときは、なめらかに動かす
+      const j = () => (Math.random() - 0.5) * 0.012;
+      return { present: true, looking: sim.looking, x: 0.5, y: 0.5, px: sim.x + j(), py: sim.y + j(), headX: 0, headY: 0, eyeL: 0, eyeU: 0, ix: 0.5, iy: 0, blink: false, yaw: 0, pitch: 0,
+        mouth: sim.mouth ? 0.1 + 0.08 * Math.sin(performance.now() / 90) : 0.03 };
+    };
+    gaze.simAge = script.gaze?.age || 0;
+    demoSay.onStart = (sec) => { mark('voice', sec.toFixed(2)); sim.mouth = true; setTimeout(() => { sim.mouth = false; }, sec * 1000); };
+    const turnDone = async () => { await waitFor(() => S.turn, 15000); await waitFor(() => !S.turn && !out.busy(), 120000); await sleep(800); };
+
+    // 1) こちらを10秒見ると、自動で話しはじめる
+    mark('scene', 'talk'); mark('gaze-look', '');
+    await startGaze();
+    if (!await waitFor(() => S.on, 16000)) { mark('fallback', 'auto-start'); await start(); }
+    mark('auto-start', ''); await turnDone();
+    const talk = [...script.talk];
+    if (talk.length) await demoTalk(mark, me, talk.shift());
+
+    // 2) 話題の葉を見つめて選ぶ
+    const leaf = $('#topics-leaves').querySelectorAll('.leaf')[script.gaze?.pickLeaf ?? 0];
+    if (leaf) {
+      const b = leaf.getBoundingClientRect(), n = S.history.length;
+      mark('gaze-pick', leaf.textContent.trim());
+      sim.tx = (b.left + b.width / 2) / innerWidth; sim.ty = (b.top + b.height / 2) / innerHeight;
+      if (await waitFor(() => S.turn || S.history.length > n, 9000)) { mark('picked', ''); sim.tx = 0.5; sim.ty = 0.42; await waitFor(() => !S.turn && !out.busy() && !S.pending.length, 120000); await sleep(900); }
+      else { mark('fallback', 'pick'); sim.tx = 0.5; sim.ty = 0.42; }
+    }
+    for (const line of talk) await demoTalk(mark, me, line);
+
+    // 3) 席を外すと聞き役になり、戻ってこちらを見ると話し相手に戻る
+    interrupt(); mark('away', ''); sim.present = false;
+    if (await waitFor(() => cfg.mode === 'listen', 40000)) { mark('auto-listen', ''); await sleep(3500); } else mark('fallback', 'away');
+    sim.present = true; sim.looking = true; mark('back', '');
+    if (await waitFor(() => cfg.mode === 'talk', 16000)) { mark('auto-talk', ''); await turnDone(); } else { mark('fallback', 'back'); setMode('talk'); }
 
     // 2) 背景: 情景と空模様を切り替えて見せる(ここだけ天気を仮の値にする)
     interrupt();
@@ -1547,6 +1581,7 @@ async function runDemo() {
     mark('end', '');
   } catch (e) { err('デモ収録: ' + (e.message || e)); }
   // 後片付け: 収録を止めて保存し、設定を元に戻す
+  gaze.sim = null; gaze.simAge = 0; demoSay.onStart = null; stopGaze();
   S.demo = false; S.demoWx = null; if (S.on) stop();
   document.body.classList.remove('demo-rec');
   if (rec && rec.state !== 'inactive') { await new Promise((r) => { rec.onstop = r; rec.stop(); }); }
@@ -1556,6 +1591,7 @@ async function runDemo() {
   for (const k in cfg) delete cfg[k]; Object.assign(cfg, keep);
   if (saved == null) localStorage.removeItem('chanoma'); else localStorage.setItem('chanoma', saved);
   document.body.dataset.scene = cfg.scene; setMode(cfg.mode); drawWeather(S.wxNow);
+  if (cfg.gaze) startGaze(); // ふだんの目線の検出に戻す
   btn.disabled = false; btn.textContent = 'デモを収録する';
 }
 if (DEMO.has('demo')) { $('#demo-btn').hidden = false; $('#demo-btn').onclick = runDemo; }
