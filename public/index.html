@@ -145,7 +145,14 @@
   body.faced .orb { display: none; }
   #listener { margin: 0; text-align: center; }
   .face { width: min(100%, 200px); display: block; margin: 0 auto; overflow: visible; }
-  .face .skin { fill: var(--paper-2); stroke: var(--line); stroke-width: 3; }
+  .face { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); } /* 透過させず、影で背景の手前に置く */
+  .face .skin { fill: var(--face, var(--paper-2)); stroke: var(--line); stroke-width: 3; }
+  @media (prefers-color-scheme: dark) { .face { --face: #322d25; } }
+  /* 声が聞こえているあいだ、耳をわずかに動かす */
+  .face .ear { transform-box: fill-box; transform-origin: center; }
+  #fHead.nod .ear-l { animation: ear-l .9s ease-in-out infinite alternate; } #fHead.nod .ear-r { animation: ear-r .9s ease-in-out infinite alternate; }
+  @keyframes ear-l { from { transform: none; } to { transform: translateX(-3px) rotate(-7deg) scale(1.08); } }
+  @keyframes ear-r { from { transform: none; } to { transform: translateX(3px) rotate(7deg) scale(1.08); } }
   .face .feat { fill: var(--ink); }
   .face .line { stroke: var(--ink); fill: none; stroke-linecap: round; }
   @keyframes nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
@@ -164,7 +171,7 @@
   #listener[data-s="speaking"] #faceState { color: var(--ai); }
   #listener[data-s="thinking"] #faceState { color: var(--ink-2); }
   #listener[data-s="held"] #faceState { color: var(--warn); }
-  @media (prefers-reduced-motion: reduce) { #fHead.nod, #fEyes, #fMouth { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { #fHead.nod, #fHead.nod .ear, #fEyes, #fMouth { animation: none !important; } }
   body.listen .stage { gap: 16px; align-content: start; padding-top: 12px; }
   body.listen .caption { min-height: 2.6em; font-size: 15px; }
   #digest { width: min(640px, 100%); border-top: 1px solid var(--line); padding-top: 14px; }
@@ -323,6 +330,7 @@
     <figure id="listener" hidden>
       <svg class="face" viewBox="0 0 200 220" role="img" aria-label="うなずいて聞いてくれる人の顔">
         <g id="fHead">
+          <ellipse class="skin ear ear-l" cx="20" cy="112" rx="11" ry="19"/><ellipse class="skin ear ear-r" cx="180" cy="112" rx="11" ry="19"/>
           <ellipse class="skin" cx="100" cy="110" rx="78" ry="98"/>
           <g id="fEyes"><ellipse class="feat" cx="70" cy="95" rx="8" ry="6"/><ellipse class="feat" cx="130" cy="95" rx="8" ry="6"/></g>
           <path d="M62 78q8-6 18 0M120 78q10-6 18 0" class="line" stroke-width="4"/>
