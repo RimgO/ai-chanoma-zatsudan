@@ -182,7 +182,34 @@
   #dg-topics { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
   #dg-topics li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--paper-2); }
   #dg-topics b { display: block; font-size: 13px; color: var(--ai); margin-bottom: 2px; } #dg-topics span { font-family: var(--serif); font-size: 16px; }
+  /* レイアウト: 顔は中央に固定(モードで動かない)、話題の木と要約は右、字幕は下に大きく */
+  .stage { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; place-items: stretch; align-content: stretch; gap: 14px 24px; min-height: 0; }
+  body.listen .stage { gap: 14px 24px; align-content: stretch; padding-top: 0; }
+  .orb, #listener { grid-column: 2; grid-row: 1; align-self: center; justify-self: center; }
+  .face { width: 220px; }
+  .branch, #digest { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; margin: 0; box-sizing: border-box; }
+  .branch { width: min(300px, 100%); padding-top: 10px; padding-bottom: 8px; }
+  #digest { width: min(360px, 100%); max-height: 100%; overflow: auto; border-top: 0; padding-top: 10px; padding-bottom: 12px; }
+  #dg-summary { font-size: 16px; } #dg-topics span { font-size: 15px; }
+  .branch-canvas { grid-template-columns: 1fr; grid-auto-rows: 1fr; min-height: 240px; row-gap: 0; column-gap: 0; padding: 0 6px 0 62px; align-items: center; }
+  .twig { inset: 0 auto 0 0; width: 60px; }
+  .leaf:nth-of-type(n) { justify-self: start; border-radius: 4px 22px 4px 22px; --rot: 0deg; transform-origin: left center; }
+  .leaf:nth-of-type(2n) { margin-left: 10px; }
+  .caption, body.listen .caption { grid-column: 1 / -1; grid-row: 2; justify-self: center; box-sizing: border-box; width: min(1040px, 100%); max-width: none; min-height: 0;
+    height: calc(1.6em * 3 + 44px); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    font-size: clamp(22px, 2vw, 28px); line-height: 1.6; padding: 8px 26px 14px; border-radius: 16px; }
+  body:not([data-scene="none"]) .caption { background: color-mix(in srgb, var(--paper) 80%, transparent); text-shadow: none; }
+  .caption .who { font-size: 13px; }
+  @media (max-width: 1180px) {
+    .stage, body.listen .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; min-height: auto; }
+    .orb, #listener { grid-column: 1; }
+    .branch, #digest { grid-column: 1; grid-row: 3; justify-self: center; width: min(520px, 100%); max-height: none; }
+    .caption, body.listen .caption { grid-row: 2; font-size: clamp(19px, 4.4vw, 24px); }
+  }
+
   .controls { display: flex; gap: 10px; align-items: center; }
+  main { min-width: 0; } #textform, #textform input { min-width: 0; } button.primary { white-space: nowrap; }
+  @media (max-width: 600px) { main { padding: 16px; } .controls { flex-wrap: wrap; } #textform { flex-basis: 100%; } }
   button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 10px 16px; }
   button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); padding: 12px 26px; font-family: var(--serif); letter-spacing: .15em; font-size: 16px; }
   button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
@@ -350,15 +377,15 @@
         </button>
       </div>
       <div class="branch-canvas" id="topics-leaves">
-        <svg class="twig" viewBox="0 0 640 120" preserveAspectRatio="none" aria-hidden="true">
-          <path class="stem" stroke-width="2.4" d="M 10 68 C 110 56, 215 66, 330 58 C 445 50, 545 58, 626 48"/>
-          <path class="stem" stroke-width="1.5" d="M 78 62 C 88 50, 102 42, 118 35"/>
-          <path class="stem" stroke-width="1.4" d="M 212 62 C 228 74, 244 82, 264 88"/>
-          <path class="stem" stroke-width="1.4" d="M 358 56 C 374 44, 392 38, 412 33"/>
-          <path class="stem" stroke-width="1.3" d="M 484 54 C 502 66, 520 76, 540 84"/>
-          <path class="bud" d="M 34 65 C 26 57, 22 50, 31 48 C 38 51, 39 58, 34 65 Z"/>
-          <path class="bud" d="M 304 59 C 299 52, 300 45, 308 46 C 312 51, 310 56, 304 59 Z"/>
-          <path class="bud" d="M 626 48 C 631 41, 637 39, 639 44 C 636 49, 631 50, 626 48 Z"/>
+        <svg class="twig" viewBox="0 0 60 240" preserveAspectRatio="none" aria-hidden="true">
+          <path class="stem" stroke-width="2.4" d="M 24 238 C 12 190, 32 140, 20 92 C 12 60, 26 30, 20 4"/>
+          <path class="stem" stroke-width="1.5" d="M 20 36 C 30 32, 42 31, 56 30"/>
+          <path class="stem" stroke-width="1.4" d="M 21 96 C 32 92, 44 91, 56 90"/>
+          <path class="stem" stroke-width="1.4" d="M 24 154 C 34 151, 44 151, 56 150"/>
+          <path class="stem" stroke-width="1.3" d="M 21 214 C 32 211, 44 211, 56 210"/>
+          <path class="bud" d="M 20 4 C 14 -2, 16 -9, 23 -8 C 27 -3, 25 2, 20 4 Z"/>
+          <path class="bud" d="M 14 124 C 6 120, 4 113, 11 111 C 17 114, 18 120, 14 124 Z"/>
+          <path class="bud" d="M 27 186 C 34 181, 40 182, 40 188 C 35 192, 30 191, 27 186 Z"/>
         </svg>
       </div>
       <p class="branch-hint" id="topics-hint"></p>
