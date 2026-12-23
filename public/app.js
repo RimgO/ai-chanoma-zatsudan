@@ -956,7 +956,7 @@ async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
     S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, laya: !!st.laya?.ok };
-    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
+    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます。話題の葉を3秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
     const ae = asrEngine();
     if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
@@ -1124,17 +1124,45 @@ function gazeRead(res) {
   return { present: true, x: lm[1].x, y: lm[1].y, looking: Math.abs(yaw) < 25 && Math.abs(pitch) < 22 && side < 0.6 && down < 0.75,
     px: clamp(0.5 - headX * 2.6 - eyeL * 0.9), py: clamp(0.5 + (headY - 0.12) * 2.2 - eyeU * 0.9), yaw, pitch, headX, headY, eyeL, eyeU };
 }
-// 確認用の表示: 見ている位置の印と、検出の状態
-function gazeDebugDraw(r) {
-  const dot = $('#gaze-dot'), box = $('#gaze-debug'), show = cfg.gazeDebug;
-  box.hidden = !show; dot.hidden = !(show && gaze.on);
-  if (!show) return;
-  const f = (v, n = 2) => (Number.isFinite(v) ? v.toFixed(n) : '-');
+// 見ている位置の印を動かし、話題の葉に3秒とどまったら、その葉を選ぶ
+const GAZE_DWELL_MS = 3000;
+function gazePoint(r) {
+  const dot = $('#gaze-dot'), now = performance.now();
   if (r?.present && Number.isFinite(r.px)) {
     gaze.sx = gaze.sx == null ? r.px : gaze.sx * 0.7 + r.px * 0.3; gaze.sy = gaze.sy == null ? r.py : gaze.sy * 0.7 + r.py * 0.3; // ふらつきをならす
-    dot.style.transform = `translate(${(gaze.sx * innerWidth).toFixed(0)}px, ${(gaze.sy * innerHeight).toFixed(0)}px)`;
   }
+  const has = r?.present && gaze.sx != null, x = has ? gaze.sx * innerWidth : -1, y = has ? gaze.sy * innerHeight : -1;
+  // 葉は少し広めに当たりを取る。重なったら中心が近いほうを選ぶ
+  let hit = null, best = 1e9, near = false;
+  if (has && cfg.mode === 'talk' && !S.demo) {
+    const pb = $('#topics-branch').getBoundingClientRect();
+    near = x > pb.left - 60 && x < pb.right + 60 && y > pb.top - 60 && y < pb.bottom + 60;
+    for (const el of $('#topics-leaves').querySelectorAll('.leaf')) {
+      const b = el.getBoundingClientRect(), pad = 16;
+      if (x < b.left - pad || x > b.right + pad || y < b.top - pad || y > b.bottom + pad) continue;
+      const d = Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2));
+      if (d < best) { best = d; hit = el; }
+    }
+  }
+  if (hit !== gaze.dwellEl) { gaze.dwellEl?.classList.remove('dwell'); gaze.dwellEl?.style.removeProperty('--dwell'); gaze.dwellEl = hit; gaze.dwellSince = now; }
+  if (hit && now > (gaze.dwellHold || 0)) {
+    const k = Math.min(1, (now - gaze.dwellSince) / GAZE_DWELL_MS);
+    hit.classList.add('dwell'); hit.style.setProperty('--dwell', k.toFixed(2));
+    if (k >= 1) { // 選んだ直後は、同じ葉を続けて選ばないよう少し休む
+      hit.classList.remove('dwell'); hit.style.removeProperty('--dwell'); gaze.dwellEl = null; gaze.dwellHold = now + 2500;
+      note('目線で話題を選びました: ' + hit.textContent.trim()); hit.click();
+    }
+  } else if (hit) gaze.dwellSince = now;
+  dot.hidden = !(gaze.on && (cfg.gazeDebug || near));
+  if (has) dot.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
   dot.classList.toggle('lost', !r?.present);
+}
+// 確認用の表示: 検出の状態
+function gazeDebugDraw(r) {
+  const dot = $('#gaze-dot'), box = $('#gaze-debug'), show = cfg.gazeDebug;
+  box.hidden = !show; if (!gaze.on) dot.hidden = true;
+  if (!show) return;
+  const f = (v, n = 2) => (Number.isFinite(v) ? v.toFixed(n) : '-');
   box.textContent = [
     '目線の確認',
     '設定    : ' + (cfg.gaze ? 'オン' : 'オフ(「カメラで目線と在席を見る」をオンにしてください)'),
@@ -1162,7 +1190,7 @@ function gazeTick() {
   catch (e) { if (gaze.error !== String(e.message || e)) { gaze.error = String(e.message || e); note('目線の検出でエラー: ' + gaze.error); } }
   gaze.present = !!r.present; gaze.looking = !!r.looking;
   const tn = performance.now(); gaze.fps = gaze.tPrev ? 0.8 * (gaze.fps || 4) + 0.2 * (1000 / (tn - gaze.tPrev)) : 4; gaze.tPrev = tn;
-  gazeDebugDraw(r);
+  gazePoint(r); gazeDebugDraw(r);
   const st = $('#listener').style;
   if (r.present) { // 相手のいる方へ目を向ける(カメラの映像は左右が逆なので反転する)
     gaze.lastSeen = performance.now();
@@ -1194,7 +1222,7 @@ async function startGaze() {
     if (!S.caps.gaze && !window.__gazeDetect) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
     if (!window.__gazeDetect) { const w = await gazeFrame(); await w.gazeInit(); gaze.win = w; }
     if (!cfg.gaze) { gaze.win?.gazeStop(); return; }
-    gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 250); gazeChip();
+    gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 125); gazeChip();
   } catch (e) {
     try { gazeFrameP?.then((w) => w.gazeStop()).catch(() => {}); } catch {}
     gaze.error = e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません(ブラウザのサイト設定でカメラを許可してください)' : e.name === 'NotFoundError' ? 'カメラが見つかりません' : String(e.message || e).split('\n')[0].slice(0, 160);
