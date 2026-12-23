@@ -628,6 +628,7 @@ function setMode(mode, initial) {
   if (mode === 'listen') { // 話の途中でも黙る
     for (const t of ['nudgeTimer', 'commitTimer', 'resumeTimer', 'holdTimer', 'aizuchiTimer']) clearTimeout(S[t]);
     interrupt(); S.pending = []; setState(S.on ? 'listening' : 'idle');
+    if (S.on) { $('#caption').className = 'caption'; $('#caption').textContent = ''; } // 直前のAIの返事を残さない(聞き役なのに応答しているように見えるため)
     note('聞き役に切り替えました。声は出しません。');
   } else {
     clearTimeout(S.digestTimer); setState(S.state);
