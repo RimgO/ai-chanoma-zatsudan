@@ -112,7 +112,7 @@ sherpa-onnx + ReazonSpeech(聞き取りの既定):
 | speech.cpp | `speech serve qwen3-tts-0.6b reazonspeech-v2 silero-vad`(127.0.0.1:8080) | 音声合成、音声認識、発話検出 |
 | LLM | Ollama(127.0.0.1:11434)。`ANTHROPIC_API_KEY` があれば Anthropic API を優先 | 返事の文章を作る |
 | 中継サーバー | `node server.mjs`(127.0.0.1:5173) | 中継、プロンプト組み立て、情報取得 |
-| 天気 | Open-Meteo(APIキー不要) | 現在・今日・明日の天気。15分キャッシュ |
+| 天気 | Open-Meteo(APIキー不要) | 現在・今日・明日の天気。10分キャッシュ。場所は地名かブラウザの現在地(約1km単位に丸める)。空模様7種と時間帯(朝焼け・昼・夕焼け・夜)を背景に映す |
 | ニュース | Google ニュースの RSS(`NEWS_RSS` で変更可) | 見出し8件。15分キャッシュ |
 
 ## 機能要件

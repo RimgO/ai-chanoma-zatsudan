@@ -22,6 +22,43 @@
   @media (prefers-color-scheme: dark) {
     :root { --sc-wall: #24201a; --sc-dark: #191612; --sc-light: #37311f; --sc-line: #4b4334; --sc-floor: #2a2b1e; --sc-accent: #5f6e49; --sc-glow: #4a3f24; --sc-sky: #1c2733; }
   }
+  /* 空模様と時間帯を背景に映す(文字が読める濃さに抑えた色。明るい画面と暗い画面で別の配色) */
+  :root { --sc-win: var(--sc-glow); --sc-sun: var(--sc-glow); --sc-cloud: #f3f5f6; --sc-rain: #6f8296; --sc-snow: #ffffff; }
+  body[data-sky] { --sc-win: color-mix(in srgb, var(--sc-glow) 55%, var(--sc-sky)); }
+  body[data-phase="day"][data-sky="fair"] { --sc-sky: #b5d8ee; --sc-sun: #fff3c4; }
+  body[data-phase="day"][data-sky="gray"] { --sc-sky: #c9ced2; --sc-cloud: #dfe3e6; }
+  body[data-phase="day"][data-sky="wet"] { --sc-sky: #a9b3bd; --sc-cloud: #c9d0d6; }
+  body:is([data-phase="dawn"], [data-phase="dusk"])[data-sky="fair"] { --sc-sky: #f0cfae; --sc-sun: #ffb877; --sc-cloud: #f6e3d2; }
+  body:is([data-phase="dawn"], [data-phase="dusk"])[data-sky="gray"] { --sc-sky: #cfc4bd; --sc-cloud: #ded6d0; }
+  body:is([data-phase="dawn"], [data-phase="dusk"])[data-sky="wet"] { --sc-sky: #b3aaa8; --sc-cloud: #c8c1bf; }
+  body[data-phase="night"][data-sky="fair"] { --sc-sky: #9aa5c2; --sc-sun: #f6f3e6; --sc-cloud: #b9c1d6; }
+  body[data-phase="night"][data-sky="gray"] { --sc-sky: #a3a8b3; --sc-cloud: #b6bbc5; }
+  body[data-phase="night"][data-sky="wet"] { --sc-sky: #9198a4; --sc-cloud: #a7adb8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --sc-cloud: #46505a; --sc-rain: #8ea0b3; --sc-snow: #cfd6dc; }
+    body[data-phase="day"][data-sky="fair"] { --sc-sky: #2f4a63; --sc-sun: #c9b56a; --sc-cloud: #4c6076; }
+    body[data-phase="day"][data-sky="gray"] { --sc-sky: #353c44; --sc-cloud: #454d56; }
+    body[data-phase="day"][data-sky="wet"] { --sc-sky: #2a3038; --sc-cloud: #3a4149; }
+    body:is([data-phase="dawn"], [data-phase="dusk"])[data-sky="fair"] { --sc-sky: #4a3a3a; --sc-sun: #b9743f; --sc-cloud: #5c4a48; }
+    body:is([data-phase="dawn"], [data-phase="dusk"])[data-sky="gray"] { --sc-sky: #38302f; --sc-cloud: #473e3c; }
+    body:is([data-phase="dawn"], [data-phase="dusk"])[data-sky="wet"] { --sc-sky: #2c2828; --sc-cloud: #3b3636; }
+    body[data-phase="night"][data-sky="fair"] { --sc-sky: #121b2e; --sc-sun: #b8b9a8; --sc-cloud: #232d42; }
+    body[data-phase="night"][data-sky="gray"] { --sc-sky: #171b22; --sc-cloud: #252a32; }
+    body[data-phase="night"][data-sky="wet"] { --sc-sky: #12151a; --sc-cloud: #1f242b; }
+  }
+  .wx-sun { fill: var(--sc-sun); transition: opacity 2s, transform 2s; }
+  body[data-wx="partly"] .wx-sun { opacity: .6; }
+  body:is([data-sky="gray"], [data-sky="wet"]) .wx-sun { opacity: 0; }
+  body:is([data-phase="dawn"], [data-phase="dusk"]) .wx-sun { transform: translateY(150px); }
+  .wx-cloud { fill: var(--sc-cloud); animation: wx-drift 90s ease-in-out infinite alternate; }
+  .wx-fogband { fill: var(--sc-cloud); opacity: .55; animation: wx-drift 120s ease-in-out infinite alternate; }
+  .wx-rain { stroke: var(--sc-rain); stroke-width: 2; stroke-linecap: round; opacity: .55; animation: wx-fall var(--wx-dur, 0.9s) linear infinite; }
+  .wx-snow { fill: var(--sc-snow); opacity: .85; animation: wx-fall var(--wx-dur, 7s) linear infinite; }
+  .wx-flash { fill: #fff; opacity: 0; animation: wx-flash 11s linear infinite; }
+  @keyframes wx-drift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
+  @keyframes wx-fall { from { transform: translate(0, 0); } to { transform: translate(var(--wx-dx, 0px), var(--wx-dy, 600px)); } }
+  @keyframes wx-flash { 0%, 91%, 94%, 100% { opacity: 0; } 92% { opacity: .5; } 93% { opacity: .1; } 93.5% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .wx-cloud, .wx-fogband, .wx-rain, .wx-snow, .wx-flash { animation: none !important; } }
   main { position: relative; isolation: isolate; }
   #scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
   #scene svg { width: 100%; height: 100%; display: none; }
@@ -208,7 +245,9 @@
       <path d="M262 640v-46q0-12 9-12t9 12v46z" fill="var(--sc-line)"/><path d="M271 584q-4-40 12-66M271 560q10-10 22-8" fill="none" stroke="var(--sc-accent)" stroke-width="3" stroke-linecap="round"/>
       <circle cx="284" cy="516" r="7" fill="var(--sc-accent)"/>
       <rect x="330" y="70" width="14" height="570" fill="var(--sc-line)"/>
-      <circle cx="600" cy="330" r="215" fill="var(--sc-glow)" stroke="var(--sc-line)" stroke-width="12"/>
+      <clipPath id="clip-chashitsu"><circle cx="600" cy="330" r="209"/></clipPath>
+      <circle cx="600" cy="330" r="215" fill="var(--sc-win)" stroke="var(--sc-line)" stroke-width="12"/>
+      <g class="wx-fx" data-box="385 115 430 430" clip-path="url(#clip-chashitsu)" opacity=".7"></g>
       <g stroke="var(--sc-line)" stroke-width="2.5" opacity=".7">
         <path d="M470 160v340M535 126v408M600 116v428M665 126v408M730 160v340"/><path d="M398 260h404M386 330h428M398 400h404"/>
       </g>
@@ -224,8 +263,10 @@
     <svg id="sc-living" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
       <rect width="1200" height="800" fill="var(--sc-wall)"/>
       <rect x="380" y="90" width="440" height="380" fill="var(--sc-sky)" stroke="var(--sc-line)" stroke-width="10"/>
+      <clipPath id="clip-living"><rect x="385" y="95" width="430" height="370"/></clipPath>
+      <g clip-path="url(#clip-living)"><circle class="wx-sun" cx="720" cy="170" r="30"/></g>
+      <g class="wx-fx" data-box="385 95 430 370" clip-path="url(#clip-living)"></g>
       <path d="M600 90v380M380 280h440" stroke="var(--sc-line)" stroke-width="6"/>
-      <circle cx="720" cy="170" r="30" fill="var(--sc-glow)"/>
       <path d="M350 80h110q-30 200-10 410h-100z" fill="var(--sc-dark)"/><path d="M850 80h-110q30 200 10 410h100z" fill="var(--sc-dark)"/>
       <rect x="340" y="70" width="520" height="12" fill="var(--sc-line)"/>
       <g stroke="var(--sc-line)" stroke-width="4" fill="var(--sc-light)"><rect x="950" y="150" width="190" height="490"/><path d="M950 272h190M950 394h190M950 516h190" fill="none"/></g>
@@ -241,7 +282,8 @@
     <!-- バス停: 空と山、屋根つきの待合、ベンチ、丸い標識、街灯 -->
     <svg id="sc-busstop" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
       <rect width="1200" height="800" fill="var(--sc-sky)"/>
-      <circle cx="930" cy="170" r="46" fill="var(--sc-glow)"/>
+      <circle class="wx-sun" cx="930" cy="170" r="46"/>
+      <g class="wx-fx" data-box="0 0 1200 640"></g>
       <path d="M0 520q160-150 330-60q130-110 290-30q170-120 330-20q130-60 250 10v230H0z" fill="var(--sc-dark)" opacity=".7"/>
       <path d="M0 560q220-60 420-20q240-70 470-10q170-40 310 0v230H0z" fill="var(--sc-accent)" opacity=".55"/>
       <rect y="640" width="1200" height="160" fill="var(--sc-floor)"/><path d="M0 640h1200" stroke="var(--sc-line)" stroke-width="5"/>
@@ -341,6 +383,8 @@
         <option>1980年代</option><option>1990年代</option><option>2000年代</option>
       </select>
       <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
+      <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"> 現在地の天気を使う(位置は約1km単位に丸め、天気の取得だけに使う)</label>
+      <label class="check"><input type="checkbox" id="f-wx"> 天気と時間帯を背景に映す</label>
       <label for="f-asr">聞き取りの方式</label>
       <select id="f-asr">
         <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>

@@ -59,16 +59,29 @@ async function geocode(place) {
     return { name: g.name, lat: g.latitude, lon: g.longitude };
   });
 }
+// 背景に映す空模様の分類(utsuroi と同じ7種)
+const wxKind = (c) => c === 0 ? 'clear' : c <= 2 ? 'partly' : c === 3 ? 'cloudy' : c <= 48 ? 'fog'
+  : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : 'rain';
+const GEO = /^geo:(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/;
+// 場所は地名か、ブラウザの現在地("geo:緯度,経度"。約1km単位に丸めたもの)。utsuroi と同じく Open-Meteo の現在値を使う。
 async function weather(place) {
-  return cached('wx:' + place, 15 * 60e3, async () => {
-    const g = await geocode(place);
+  const w = await cached('wx:' + place, 10 * 60e3, async () => {
+    const m = GEO.exec(place);
+    const g = m ? { name: '現在地', lat: Number(m[1]).toFixed(2), lon: Number(m[2]).toFixed(2) } : await geocode(place);
     const d = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat}&longitude=${g.lon}` +
-      '&current=temperature_2m,weather_code,wind_speed_10m' +
-      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=2');
+      '&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,precipitation,is_day&wind_speed_unit=ms' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=2');
     const day = (i) => ({ sky: WMO[d.daily.weather_code[i]] || '不明', max: Math.round(d.daily.temperature_2m_max[i]),
       min: Math.round(d.daily.temperature_2m_min[i]), rain: d.daily.precipitation_probability_max[i] });
-    return { place: g.name, now: { sky: WMO[d.current.weather_code] || '不明', temp: Math.round(d.current.temperature_2m) }, today: day(0), tomorrow: day(1) };
+    const c = d.current;
+    return { place: g.name, now: { sky: WMO[c.weather_code] || '不明', temp: Math.round(c.temperature_2m), kind: wxKind(c.weather_code),
+      wind: c.wind_speed_10m, cloud: c.cloud_cover, precip: c.precipitation, isDay: c.is_day !== 0 },
+      sun: { rise: d.daily.sunrise, set: d.daily.sunset }, today: day(0), tomorrow: day(1) };
   });
+  // 時間帯は毎回計算する(日の出・日の入りの前後40分を朝焼け・夕焼けとする)
+  const t = Date.now() / 1000, near = (list) => (list || []).some((x) => Math.abs(t - x) < 40 * 60);
+  const phase = near(w.sun.rise) ? 'dawn' : near(w.sun.set) ? 'dusk' : w.now.isDay ? 'day' : 'night';
+  return { ...w, now: { ...w.now, phase } };
 }
 const unescapeXml = (s) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').trim();
