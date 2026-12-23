@@ -7,7 +7,7 @@ const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふう�
 
 const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
 const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
-const cfg = Object.assign({ scene: 'chashitsu', gaze: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
+const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 if (cfg.asr === 'moonshine') cfg.asr = 'auto';
 if (cfg.tts === 'moonshine') cfg.tts = 'auto';
@@ -956,7 +956,7 @@ async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
     S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, laya: !!st.laya?.ok };
-    $('#gaze-row').hidden = !S.caps.gaze;
+    $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
     const ae = asrEngine();
     if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
@@ -1068,7 +1068,7 @@ $('#textform').onsubmit = async (e) => {
   }
   sendUserText(text);
 };
-for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-gazedbg', 'gazeDebug'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
   const el = $(id), isCheck = el.type === 'checkbox';
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
@@ -1076,7 +1076,8 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
     localStorage.setItem('chanoma', JSON.stringify(cfg));
     if (key === 'place') { refreshToday(); refreshTopics(); }
     if (key === 'wxScene') drawWeather(S.wxNow);
-    if (key === 'gaze') { if (cfg.gaze && S.caps.gaze) startGaze(); else stopGaze(); }
+    if (key === 'gaze') { if (cfg.gaze) startGaze(); else stopGaze(); }
+    if (key === 'gazeDebug') { if (cfg.gazeDebug && !cfg.gaze) note('目線の位置を表示するには、「カメラで目線と在席を見る」もオンにしてください。'); gazeDebugDraw(); }
     if (key === 'useGeo') { if (cfg.useGeo) cfg.geo = null; refreshToday().then(refreshTopics); }
     if (key === 'gen') refreshTopics();
     if (key === 'waitEnd' && cfg.waitEnd && S.held) resumeAi();
@@ -1108,7 +1109,37 @@ function gazeRead(res) {
   const yaw = m ? Math.atan2(m[8], m[10]) * deg : 0, pitch = m ? Math.asin(Math.max(-1, Math.min(1, -m[9]))) * deg : 0;
   const bs = Object.fromEntries((res.faceBlendshapes?.[0]?.categories || []).map((c) => [c.categoryName, c.score]));
   const side = Math.max(bs.eyeLookOutLeft || 0, bs.eyeLookOutRight || 0), down = Math.max(bs.eyeLookDownLeft || 0, bs.eyeLookDownRight || 0);
-  return { present: true, x: lm[1].x, y: lm[1].y, looking: Math.abs(yaw) < 25 && Math.abs(pitch) < 22 && side < 0.6 && down < 0.75 };
+  // 見ているおおよその位置(0〜1)。顔の向きは鼻先が顔の中心からどれだけずれているか、目の動きは表情の係数から出す。位置合わせはしていない
+  const cx = (lm[234].x + lm[454].x) / 2, w = Math.abs(lm[454].x - lm[234].x) || 1e-6, eyeY = (lm[33].y + lm[263].y) / 2, h = Math.abs(lm[13].y - eyeY) || 1e-6;
+  const headX = (lm[1].x - cx) / w, headY = (lm[1].y - (eyeY + lm[13].y) / 2) / h; // 映像は左右が逆。鼻が映像の左へ寄る=画面の右を向いている
+  const eyeL = ((bs.eyeLookOutLeft || 0) + (bs.eyeLookInRight || 0) - (bs.eyeLookInLeft || 0) - (bs.eyeLookOutRight || 0)) / 2; // 正=本人の左(画面の左)を見ている
+  const eyeU = ((bs.eyeLookUpLeft || 0) + (bs.eyeLookUpRight || 0) - (bs.eyeLookDownLeft || 0) - (bs.eyeLookDownRight || 0)) / 2;
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  return { present: true, x: lm[1].x, y: lm[1].y, looking: Math.abs(yaw) < 25 && Math.abs(pitch) < 22 && side < 0.6 && down < 0.75,
+    px: clamp(0.5 - headX * 2.6 - eyeL * 0.9), py: clamp(0.5 + (headY - 0.12) * 2.2 - eyeU * 0.9), yaw, pitch, headX, headY, eyeL, eyeU };
+}
+// 確認用の表示: 見ている位置の印と、検出の状態
+function gazeDebugDraw(r) {
+  const dot = $('#gaze-dot'), box = $('#gaze-debug'), show = cfg.gazeDebug;
+  box.hidden = !show; dot.hidden = !(show && gaze.on);
+  if (!show) return;
+  const f = (v, n = 2) => (Number.isFinite(v) ? v.toFixed(n) : '-');
+  if (r?.present && Number.isFinite(r.px)) {
+    gaze.sx = gaze.sx == null ? r.px : gaze.sx * 0.7 + r.px * 0.3; gaze.sy = gaze.sy == null ? r.py : gaze.sy * 0.7 + r.py * 0.3; // ふらつきをならす
+    dot.style.transform = `translate(${(gaze.sx * innerWidth).toFixed(0)}px, ${(gaze.sy * innerHeight).toFixed(0)}px)`;
+  }
+  dot.classList.toggle('lost', !r?.present);
+  box.textContent = [
+    '目線の確認',
+    '設定    : ' + (cfg.gaze ? 'オン' : 'オフ(「カメラで目線と在席を見る」をオンにしてください)'),
+    'モデル  : ' + (!S.caps.gaze ? '未取得(npm install → npm start)' : gaze.det || window.__gazeDetect ? '読み込み済み' : gaze.error ? '失敗' : '読み込み中/未開始'),
+    'カメラ  : ' + (gaze.on ? `動作中 ${gaze.video?.videoWidth || '-'}x${gaze.video?.videoHeight || '-'} / ${f(gaze.fps, 1)}回毎秒` : gaze.error ? '使えません' : '停止'),
+    gaze.error ? 'エラー  : ' + gaze.error : null,
+    '顔      : ' + (!gaze.on ? '-' : r?.present ? (r.looking ? 'あり(こちらを見ている)' : 'あり(よそを見ている)') : 'なし'),
+    r?.present ? `顔の向き: 左右 ${f(r.yaw, 0)}° 上下 ${f(r.pitch, 0)}° / ずれ ${f(r.headX)} ${f(r.headY)}` : null,
+    r?.present ? `目の動き: 左右 ${f(r.eyeL)} 上下 ${f(r.eyeU)}` : null,
+    r?.present ? `印の位置: 横 ${f(r.px * 100, 0)}% 縦 ${f(r.py * 100, 0)}%` : null,
+  ].filter(Boolean).join('\n');
 }
 function gazeChip() {
   const c = $('#c-gaze'); c.hidden = !gaze.on; if (!gaze.on) return;
@@ -1123,6 +1154,8 @@ function gazeTick() {
   let r = { present: false };
   try { r = window.__gazeDetect ? window.__gazeDetect() : gaze.video.readyState >= 2 ? gazeRead(gaze.det.detectForVideo(gaze.video, performance.now())) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } catch {}
   gaze.present = !!r.present; gaze.looking = !!r.looking;
+  const tn = performance.now(); gaze.fps = gaze.tPrev ? 0.8 * (gaze.fps || 4) + 0.2 * (1000 / (tn - gaze.tPrev)) : 4; gaze.tPrev = tn;
+  gazeDebugDraw(r);
   const st = $('#listener').style;
   if (r.present) { // 相手のいる方へ目を向ける(カメラの映像は左右が逆なので反転する)
     gaze.lastSeen = performance.now();
@@ -1149,23 +1182,26 @@ function gazeTick() {
 }
 async function startGaze() {
   if (gaze.on || S.demo) return;
+  gaze.error = '';
   try {
+    if (!S.caps.gaze && !window.__gazeDetect) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
     if (!window.__gazeDetect) {
       gaze.det = await gazeDetector();
       gaze.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false });
       gaze.video = Object.assign(document.createElement('video'), { srcObject: gaze.stream, muted: true, playsInline: true }); await gaze.video.play();
     }
     if (!cfg.gaze) { gaze.stream?.getTracks().forEach((t) => t.stop()); return; }
-    gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 250); gazeChip();
+    gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 250); gazeChip();
   } catch (e) {
     gaze.stream?.getTracks().forEach((t) => t.stop()); gaze.stream = null;
-    note('目線の検出を始められません: ' + (e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません。' : e.message || e));
+    gaze.error = e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません(ブラウザのサイト設定でカメラを許可してください)' : e.name === 'NotFoundError' ? 'カメラが見つかりません' : String(e.message || e);
+    note('目線の検出を始められません: ' + gaze.error); gazeDebugDraw();
   }
 }
 function stopGaze() {
   clearInterval(gaze.timer); gaze.on = false; gaze.present = false;
   gaze.stream?.getTracks().forEach((t) => t.stop()); gaze.stream = null; gaze.video = null;
-  $('#listener').style.removeProperty('--gx'); $('#listener').style.removeProperty('--gy'); gazeChip();
+  $('#listener').style.removeProperty('--gx'); $('#listener').style.removeProperty('--gy'); gazeChip(); gazeDebugDraw();
 }
 
 // ---------- デモ収録(アドレスに ?demo を付けたときだけ出る) ----------
@@ -1279,10 +1315,10 @@ async function preload() {
   const jobs = [];
   if (asrEngine() === 'sherpa') jobs.push(sherpaModule());
   if (engine() === 'zen') jobs.push(loadZen());
-  if (cfg.gaze && S.caps.gaze) jobs.push(startGaze());
+  if (cfg.gaze) jobs.push(startGaze());
   if (!jobs.length) return;
   note('モデルを先に読み込んでいます…');
   const r = await Promise.allSettled(jobs);
   note(r.every((x) => x.status === 'fulfilled') ? 'モデルの読み込みが済みました。' : '一部のモデルは「話しはじめる」を押したときに読み込みます。');
 }
-setTimeout(preload, 800);
+setTimeout(() => preload().then(() => gazeDebugDraw()), 800);

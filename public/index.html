@@ -139,6 +139,10 @@
     .leaf:nth-of-type(n) { justify-self: start; border-radius: 4px 22px 4px 22px; --rot: 0deg; }
   }
 
+  /* 目線の確認用: 見ているおおよその位置の印と、検出の状態 */
+  #gaze-dot { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid var(--you); background: color-mix(in srgb, var(--you) 25%, transparent); pointer-events: none; z-index: 50; transition: transform .12s linear, opacity .3s; }
+  #gaze-dot.lost { opacity: .25; }
+  #gaze-debug { position: fixed; left: 12px; bottom: 12px; z-index: 50; margin: 0; padding: 8px 12px; border-radius: 8px; font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: pre; background: color-mix(in srgb, var(--paper) 92%, transparent); border: 1px solid var(--line); color: var(--ink); pointer-events: none; }
   .mode { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; }
   .mode button { border: 0; border-radius: 99px; padding: 5px 14px; font-size: 13px; color: var(--ink-2); }
   .mode button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
@@ -271,6 +275,7 @@
 </style>
 </head>
 <body>
+<div id="gaze-dot" hidden></div><pre id="gaze-debug" hidden></pre>
 <main>
   <div id="scene" aria-hidden="true">
     <!-- 茶室: 丸窓、床の間の掛け軸(円相)と一輪挿し、障子、畳、釜 -->
@@ -426,7 +431,8 @@
       <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
       <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"><span>現在地の天気を使う</span><small>位置は約1km単位に丸め、天気の取得だけに使います</small></label>
       <label class="check"><input type="checkbox" id="f-wx"><span>天気と時間帯を背景に映す</span></label>
-      <label class="check" id="gaze-row" hidden><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small>映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます</small></label>
+      <label class="check" id="gaze-row"><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small id="gaze-note">映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめ、30秒いないと聞き役に切り替えます</small></label>
+      <label class="check"><input type="checkbox" id="f-gazedbg"><span>目線の位置を画面に表示する</span><small>確認用です。見ているおおよその位置に印を出し、検出の状態を左下に表示します。位置合わせ(調整)はしていません</small></label>
       <label for="f-asr">聞き取りの方式</label>
       <select id="f-asr">
         <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>
