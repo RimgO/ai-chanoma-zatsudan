@@ -71,6 +71,7 @@ class Player {
     this.side = this.ctx.createGain(); this.side.gain.value = 0.45; this.side.connect(this.ctx.destination);
     this.t = 0; this.live = new Set(); this.waiters = [];
   }
+  tap() { const d = this.ctx.createMediaStreamDestination(); this.gain.connect(d); this.side.connect(d); return d.stream; } // 収録用に、出ている音をそのまま取り出す
   push(f32, rate) {
     const b = this.ctx.createBuffer(1, f32.length, rate); b.copyToChannel(f32, 0);
     const src = this.ctx.createBufferSource(); src.buffer = b; src.connect(this.gain);
@@ -1024,7 +1025,7 @@ async function refreshToday() {
     const c = await (await fetch('/api/context?place=' + encodeURIComponent(placeParam()))).json();
     const w = c.weather;
     $('#today').textContent = `${c.date}(${c.wareki})` + (w ? ` ・ ${w.place} ${w.now.sky} ${w.now.temp}℃` : '');
-    S.wxNow = w?.now || null; drawWeather(S.wxNow);
+    S.wxNow = w?.now || null; drawWeather(S.demoWx || S.wxNow);
   } catch {}
 }
 async function start() {
@@ -1033,7 +1034,7 @@ async function start() {
   S.on = true; $('#toggle').textContent = '終わる';
   if (engine() === 'zen' && cfg.mode === 'talk') loadZen();
   if (cfg.asr !== 'speech' && !S.caps.sherpa) note((asrEngine() === 'speech' ? 'sherpa-onnx が未取得のため、speech.cpp で聞き取ります。' : '') + 'sherpa-onnx がまだ取得されていません。ターミナルで `npm run vendor:sherpa` を実行してから、ページを再読み込みしてください。');
-  try { const ae = asrEngine(); if (ae === 'sherpa') { await startMic(); await startSherpa(); } else { await startMic(); connectAsr(); } }
+  try { const ae = asrEngine(); if (!S.demo) await startMic(); if (ae === 'sherpa') await startSherpa(); else connectAsr(); } // デモ収録中はマイクを開かず、合成した声を聞き取りに直接流す
   catch (e) { chip('#c-asr', false, '聞き取り: 使えません(文字入力のみ)'); note('聞き取りを始められません: ' + (e.message || e)); }
   if (cfg.aizuchi) loadClips();
   if (cfg.mode === 'talk') startTurn(null, { greet: true }); else setState('listening');
@@ -1082,6 +1083,102 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
     if (key === 'aizuchi' && cfg.aizuchi && S.on) loadClips();
   };
 }
+// ---------- デモ収録(アドレスに ?demo を付けたときだけ出る) ----------
+// 相手役の声も ZEN-TTS で合成し、その音を聞き取りへ直接流す。聞き取り・返事・読み上げは本番と同じ処理を通る。
+// 画面(このタブ)と出ている音を1本の動画に収め、場面の開始時刻を JSON で添える。
+const DEMO = new URLSearchParams(location.search);
+const demoVoices = {};
+function demoVoice(voice) {
+  return demoVoices[voice] ??= import('./vendor/zen-tts/dist/index.js').then((m) =>
+    m.ZenTts.load({ modelsUrl: 'vendor/zen-tts/models', cpuWasmUrl: 'vendor/zen-tts/cpu/tts-cpu.wasm', model: m.ztmUrl(voice) }));
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(cond, ms) { const t0 = performance.now(); while (!cond()) { if (performance.now() - t0 > ms) return false; await sleep(100); } return true; }
+async function demoSay(voice, text) { // 合成した声をスピーカーに出しながら、同じ音を100msずつ聞き取りへ流す
+  const tts = await demoVoice(voice), r = await tts.speak(text, { emotion: EMO.穏やかに });
+  const pcm = resample(r.audio, r.sampleRate || 44100), step = RATE / 10;
+  player.push(r.audio, r.sampleRate || 44100);
+  const t0 = performance.now() + 40, n = Math.ceil(pcm.length / step) + 14; // 終わりに1.4秒の無音を足して、発話の終わりを検出させる
+  for (let i = 0; i < n; i++) {
+    const f = new Float32Array(step); f.set(pcm.subarray(i * step, (i + 1) * step));
+    await sleep(Math.max(0, t0 + i * 100 - performance.now()));
+    onMicFrame(f);
+  }
+}
+async function demoTalk(mark, voice, text) { // 相手役が話し、AIの返事が終わるまで待つ
+  mark('user', text);
+  const before = S.history.length;
+  await demoSay(voice, text);
+  if (!await waitFor(() => S.turn || S.history.length > before, 6000)) { note('デモ: 聞き取れなかったため、文字で渡しました'); mark('fallback', text); sendUserText(text); }
+  mark('ai', '');
+  await waitFor(() => !S.turn && !out.busy() && !S.pending.length, 120000);
+  await sleep(900);
+}
+async function runDemo() {
+  const btn = $('#demo-btn'), saved = localStorage.getItem('chanoma'), keep = { ...cfg };
+  const me = DEMO.get('me') || 'kai', friend = DEMO.get('friend') || 'hashiro';
+  let rec = null, screen = null; const marks = [], chunks = [];
+  const mark = (kind, text) => { marks.push({ t: rec ? Math.round(performance.now() - rec.t0) / 1000 : 0, kind, text }); };
+  try {
+    if (S.on) stop();
+    await refreshStatus();
+    if (!S.caps.zen) throw new Error('ZEN-TTS が用意されていません(npm start で取得されます)');
+    btn.disabled = true; btn.textContent = '準備中…';
+    Object.assign(cfg, { mode: 'talk', scene: 'chashitsu', tts: 'zen', face: true, wxScene: true, nudge: false, waitEnd: false, aizuchi: false });
+    document.body.dataset.scene = cfg.scene; setMode('talk'); S.demo = true; S.history = [];
+    player ??= new Player(); await player.ctx.resume();
+    note('デモ: 声を読み込んでいます(' + me + ' / ' + friend + ' / ' + cfg.zenVoice + ')');
+    await Promise.all([demoVoice(me), demoVoice(friend), loadZen()]);
+    screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include' });
+    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+    rec = new MediaRecorder(new MediaStream([...screen.getVideoTracks(), ...player.tap().getAudioTracks()]), { mimeType: mime, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192e3 });
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    document.body.classList.add('demo-rec'); await sleep(600);
+    rec.start(1000); rec.t0 = performance.now(); btn.textContent = '収録中…';
+
+    // 1) 話し相手: 実際の天気の茶室で雑談する
+    mark('scene', 'talk');
+    await start();
+    await waitFor(() => S.turn, 15000); await waitFor(() => !S.turn && !out.busy(), 120000); await sleep(800);
+    await demoTalk(mark, me, 'こんばんは。今日のお昼はロールキャベツを食べたんですよ。');
+    await demoTalk(mark, me, 'ところで、今日の天気はどうですか。');
+    await demoTalk(mark, me, 'さっき私、お昼に何を食べたって言いましたっけ。');
+
+    // 2) 背景: 情景と空模様を切り替えて見せる(ここだけ天気を仮の値にする)
+    interrupt();
+    for (const [scene, kind, phase, wind] of [['living', 'rain', 'day', 5], ['busstop', 'snow', 'night', 2], ['chashitsu', 'clear', 'dusk', 1], ['busstop', 'storm', 'night', 9]]) {
+      mark('wx', scene + ' ' + kind + ' ' + phase);
+      document.body.dataset.scene = scene; S.demoWx = { kind, phase, wind }; drawWeather(S.demoWx); await sleep(4500);
+    }
+    S.demoWx = null; document.body.dataset.scene = 'living'; drawWeather(S.wxNow);
+
+    // 3) 聞き役: 二人の会話を声を出さずに聞き、要約と次のネタを出す
+    mark('scene', 'listen');
+    setMode('listen'); S.heard = []; S.digested = 0; S.summary = ''; await sleep(1500);
+    for (const [v, t] of [[me, '年末は実家に帰るんですか。'], [friend, 'ええ、今年は新幹線で金沢まで帰ります。'], [me, 'いいですね。金沢はお魚がおいしいでしょう。'], [friend, 'そうなんです。母の作るぶり大根が楽しみで。']]) {
+      mark(v === me ? 'user' : 'friend', t); const n = S.heard.length;
+      await demoSay(v, t);
+      if (!await waitFor(() => S.heard.length > n, 5000)) { mark('fallback', t); hear(t); }
+      await sleep(500);
+    }
+    mark('digest', ''); await runDigest(); await waitFor(() => !S.digesting, 90000);
+    mark('digest-shown', ''); await sleep(8000);
+    mark('end', '');
+  } catch (e) { err('デモ収録: ' + (e.message || e)); }
+  // 後片付け: 収録を止めて保存し、設定を元に戻す
+  S.demo = false; S.demoWx = null; if (S.on) stop();
+  document.body.classList.remove('demo-rec');
+  if (rec && rec.state !== 'inactive') { await new Promise((r) => { rec.onstop = r; rec.stop(); }); }
+  screen?.getTracks().forEach((t) => t.stop());
+  const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
+  if (chunks.length) { save(new Blob(chunks, { type: 'video/webm' }), 'chanoma-demo.webm'); save(new Blob([JSON.stringify({ voices: { me, friend, ai: keep.zenVoice }, marks }, null, 2)], { type: 'application/json' }), 'chanoma-demo.json'); note('デモ: chanoma-demo.webm と chanoma-demo.json を保存しました'); }
+  for (const k in cfg) delete cfg[k]; Object.assign(cfg, keep);
+  if (saved == null) localStorage.removeItem('chanoma'); else localStorage.setItem('chanoma', saved);
+  document.body.dataset.scene = cfg.scene; setMode(cfg.mode); drawWeather(S.wxNow);
+  btn.disabled = false; btn.textContent = 'デモを収録する';
+}
+if (DEMO.has('demo')) { $('#demo-btn').hidden = false; $('#demo-btn').onclick = runDemo; }
+
 document.body.dataset.scene = cfg.scene;
 setMode(cfg.mode, true);
 renderDict(); updateLayaBadge();
