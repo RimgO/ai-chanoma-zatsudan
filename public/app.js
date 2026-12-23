@@ -1155,7 +1155,8 @@ function oneEuro(minCut = 0.8, beta = 3, dCut = 1) {
   };
 }
 // 見ている位置の印を動かし、話題の葉に1秒とどまったら、その葉を選ぶ
-const GAZE_DWELL_MS = 1000, GAZE_SLOW_TAU = 400; // 話題の木の近くでは、印の追いかけ方をわざと遅くして(時定数0.4秒)、狙いを定めやすくする
+const GAZE_DWELL_MS = 1000, GAZE_SLOW_TAU = 800, GAZE_DEAD_PX = 14, GAZE_STICK_PX = 44;
+// 話題の木の近くでは狙いを定めやすくする: 追いかけ方を遅くする(時定数0.8秒)、小さな揺れ(14px以内)では印を動かさない、いったん乗った葉からは44px離れるまで外れない、印を葉の中心へ寄せて見せる
 function gazePoint(r) {
   const dot = $('#gaze-dot'), now = performance.now();
   const ok = r?.present && Number.isFinite(r.headX) && !r.blink; // まばたきの最中は黒目が読めないので、位置を更新しない
@@ -1171,7 +1172,10 @@ function gazePoint(r) {
   if (has) {
     const fx = gaze.sx * innerWidth, fy = gaze.sy * innerHeight, pb0 = $('#topics-branch').getBoundingClientRect();
     const inTree = cfg.mode === 'talk' && !gaze.cal && fx > pb0.left - 60 && fx < pb0.right + 60 && fy > pb0.top - 60 && fy < pb0.bottom + 60;
-    if (inTree && gaze.vx != null) { const a = 1 - Math.exp(-Math.min(200, now - (gaze.vt || now)) / GAZE_SLOW_TAU); gaze.vx += a * (fx - gaze.vx); gaze.vy += a * (fy - gaze.vy); }
+    if (inTree && gaze.vx != null) {
+      const a = 1 - Math.exp(-Math.min(200, now - (gaze.vt || now)) / GAZE_SLOW_TAU), d = Math.hypot(fx - gaze.vx, fy - gaze.vy);
+      if (d > GAZE_DEAD_PX) { const k = a * (d - GAZE_DEAD_PX) / d; gaze.vx += k * (fx - gaze.vx); gaze.vy += k * (fy - gaze.vy); } // 揺れの範囲を超えたぶんだけ、ゆっくり追う
+    }
     else { gaze.vx = fx; gaze.vy = fy; } // 木の外では、そのまま速く追いかける
     gaze.vt = now; x = gaze.vx; y = gaze.vy;
   }
@@ -1187,6 +1191,12 @@ function gazePoint(r) {
       const d = Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2));
       if (d < best) { best = d; hit = el; }
     }
+    // いま乗っている葉からは、十分に離れるまで外れない(隣の葉との境目で行ったり来たりしないように)
+    const cur = gaze.dwellEl;
+    if (cur && cur !== hit && cur.isConnected && !cur.disabled) {
+      const b = cur.getBoundingClientRect(), p = GAZE_STICK_PX;
+      if (x > b.left - p && x < b.right + p && y > b.top - p && y < b.bottom + p) hit = cur;
+    }
   }
   if (hit !== gaze.dwellEl) { gaze.dwellEl?.classList.remove('dwell'); gaze.dwellEl?.style.removeProperty('--dwell'); gaze.dwellEl = hit; gaze.dwellSince = now; }
   if (hit && now > (gaze.dwellHold || 0)) {
@@ -1198,7 +1208,10 @@ function gazePoint(r) {
     }
   } else if (hit) gaze.dwellSince = now;
   dot.hidden = !(gaze.on && !gaze.cal && (cfg.gazeDebug || near));
-  if (has) dot.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
+  if (has) { // 葉に乗っているあいだは、印を葉の高さの中心に寄せて見せる
+    const hb = hit?.getBoundingClientRect(), sy = hb ? hb.top + hb.height / 2 : y, sx = hb ? Math.max(hb.left + 17, Math.min(hb.right - 17, x)) : x;
+    dot.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`;
+  }
   dot.classList.toggle('lost', !r?.present);
 }
 // ---------- 年代・性別の推定(設定でオンのときだけ) ----------
