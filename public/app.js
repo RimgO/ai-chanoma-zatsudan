@@ -1,0 +1,1012 @@
+// 茶の間 — ブラウザ側。常時聞き取り + 割り込み + 逐次合成で全二重のふるまいを作る。
+const $ = (s) => document.querySelector(s);
+const RATE = 24000; // speech.cpp の realtime が受け付けるサンプルレート
+const GREET = '(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)';
+const NUDGE = '(しばらく沈黙が続いています。押しつけにならないよう、軽い話題を一つだけ振ってください)';
+const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふうん|ふ|そう|そうか|そっか|そうなんだ|そうですね|そうですか|なるほど|あ|ああ|お|おお|まじ|たしかに|確かに|ですね|ね)[ー〜っん]*)+$/;
+
+const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
+const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
+const cfg = Object.assign({ scene: 'chashitsu', humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
+  JSON.parse(localStorage.getItem('chanoma') || '{}'));
+if (cfg.asr === 'moonshine') cfg.asr = 'auto';
+if (cfg.tts === 'moonshine') cfg.tts = 'auto';
+delete cfg.moonArch;
+if (!Array.isArray(cfg.dict)) cfg.dict = [];
+const S = {
+  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null, zen: false, sherpa: false, laya: false }, asrMode: 'off',
+  history: [], turn: null, userSpeaking: false, held: false, pending: [], partial: '',
+  heard: [], digested: 0, summary: '', digestAt: 0, digesting: false,
+  topics: [], topicsAbort: null, queuedTopic: null,
+  nudges: 0, interrupts: 0, justInterrupted: false, latency: null, aiDoneAt: 0, wsRetry: 0,
+};
+const waitSpeech = () => cfg.mode === 'talk' && cfg.waitEnd && !!S.turn;
+let player = null, mic = null, clips = [];
+
+// ---------- 表示 ----------
+const LABEL = { idle: 'お休み中', listening: '聞いています', thinking: '考え中', speaking: '話しています', held: 'どうぞ' };
+function setState(s) {
+  S.state = s;
+  $('#orb').dataset.s = s;
+  $('#state').textContent = cfg.mode === 'listen' && s === 'listening' ? '傾聴中' : LABEL[s];
+  $('#faceState').textContent = cfg.mode === 'listen' && s !== 'idle' ? '傾聴中' : LABEL[s];
+  $('#listener').dataset.s = s;
+  $('#listener').classList.toggle('off', s === 'idle');
+  if (s === 'idle') nod(false);
+}
+// 聞き役の顔: 声が聞こえている間うなずく。声が止んでも少しのあいだ続ける
+const faceOn = () => cfg.mode === 'listen' || cfg.face;
+function showFace() { // 聞き役では常に顔。話し相手では設定しだい
+  $('#listener').hidden = !faceOn();
+  document.body.classList.toggle('faced', faceOn());
+}
+function nod(on, lingerMs = 1500) {
+  clearTimeout(S.nodTimer);
+  if (on) $('#fHead').classList.add('nod');
+  else S.nodTimer = setTimeout(() => $('#fHead').classList.remove('nod'), S.state === 'idle' ? 0 : lingerMs);
+}
+function caption(who, text, partial) {
+  const el = $('#caption');
+  el.className = 'caption ' + who;
+  el.innerHTML = '';
+  const w = document.createElement('span'); w.className = 'who'; w.textContent = who === 'you' ? 'あなた' : '茶の間';
+  const t = document.createElement('span'); if (partial) t.className = 'partial'; t.textContent = text.slice(-140);
+  el.append(w, t);
+}
+function log(cls, text) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + cls; el.textContent = text;
+  $('#log').append(el); $('#log').scrollTop = 1e9;
+  return el;
+}
+const note = (t) => log('note', t);
+const err = (t) => { console.error(t); log('err', String(t)); };
+function chip(id, ok, text) { const c = $(id); c.className = 'chip ' + (ok ? 'ok' : 'ng'); c.textContent = text; }
+
+// ---------- 再生(割り込みで止める・待つ・小さくする) ----------
+class Player {
+  constructor() {
+    this.ctx = new AudioContext();
+    this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+    this.side = this.ctx.createGain(); this.side.gain.value = 0.45; this.side.connect(this.ctx.destination);
+    this.t = 0; this.live = new Set(); this.waiters = [];
+  }
+  push(f32, rate) {
+    const b = this.ctx.createBuffer(1, f32.length, rate); b.copyToChannel(f32, 0);
+    const src = this.ctx.createBufferSource(); src.buffer = b; src.connect(this.gain);
+    const at = Math.max(this.ctx.currentTime + 0.04, this.t);
+    src.start(at); this.t = at + b.duration; this.live.add(src);
+    src.onended = () => { this.live.delete(src); if (!this.live.size) this.flush(); };
+    return at;
+  }
+  flush() { this.waiters.splice(0).forEach((r) => r()); }
+  drained() { return this.live.size ? new Promise((r) => this.waiters.push(r)) : Promise.resolve(); }
+  get busy() { return this.live.size > 0; }
+  stop() {
+    for (const s of this.live) { s.onended = null; try { s.stop(); } catch {} }
+    this.live.clear(); this.t = 0; this.duck(1); this.ctx.resume(); this.flush();
+  }
+  pause() { this.ctx.suspend(); }
+  resume() { this.ctx.resume(); }
+  duck(v) { this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  playClip(buf) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.side); s.start(); }
+}
+const pcmToF32 = (u8) => {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), out = new Float32Array(u8.byteLength >> 1);
+  for (let i = 0; i < out.length; i++) out[i] = dv.getInt16(i * 2, true) / 32768;
+  return out;
+};
+const concat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+
+// 声の方式: speech.cpp(手元のPC) / ZEN-TTS(ブラウザ内。オンライン向け) / ブラウザ内蔵
+function engine() {
+  if (cfg.tts === 'speech') return S.caps.tts ? 'speech' : 'browser';
+  if (cfg.tts === 'zen') return S.caps.zen ? 'zen' : 'browser';
+  if (cfg.tts === 'browser') return 'browser';
+  return S.caps.tts ? 'speech' : S.caps.zen ? 'zen' : 'browser';
+}
+function asrEngine() {
+  if (cfg.asr === 'speech') return S.caps.asr ? 'speech' : 'off';
+  if (cfg.asr === 'sherpa') return S.caps.sherpa ? 'sherpa' : 'off';
+  return S.caps.sherpa ? 'sherpa' : S.caps.asr ? 'speech' : 'off'; // 自動: sherpa-onnx を優先し、無ければ speech.cpp
+}
+async function ttsSentence(turn, s) {
+  const sig = turn.abort.signal;
+  if (sig.aborted) return;
+  const eng = engine();
+  if (eng === 'zen') return zenSentence(turn, s).catch((e) => { if (!sig.aborted) return browserSpeak(turn, s); });
+  if (eng === 'browser') return browserSpeak(turn, s);
+  const r = await ttsRequest(s.text, sig);
+  if (!r.ok) throw new Error(`音声合成に失敗 (${r.status}): ${(await r.text()).slice(0, 200)}`);
+  const rate = Number(r.headers.get('x-sample-rate')) || RATE, min = Math.round(rate * 0.2) * 2;
+  const rd = r.body.getReader();
+  let buf = new Uint8Array(0);
+  const emit = (final) => {
+    const n = final ? buf.length & ~1 : buf.length >= min ? buf.length & ~1 : 0;
+    if (!n || sig.aborted) return;
+    const at = player.push(pcmToF32(buf.subarray(0, n)), rate);
+    buf = buf.slice(n);
+    if (s.startAt == null) { s.startAt = at; if (!S.held && !S.userSpeaking) setState('speaking'); }
+  };
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf = concat(buf, value); emit(false);
+  }
+  emit(true);
+}
+function browserSpeak(turn, s) { // speech.cpp がないときの代替(ブラウザ内蔵の読み上げ)
+  return new Promise((ok) => {
+    if (!('speechSynthesis' in window)) return ok();
+    const u = new SpeechSynthesisUtterance(s.text); u.lang = 'ja-JP';
+    u.onstart = () => { s.startAt = 0; s.started = true; setState('speaking'); };
+    u.onend = u.onerror = () => ok();
+    turn.abort.signal.addEventListener('abort', () => ok());
+    speechSynthesis.speak(u);
+  });
+}
+const out = {
+  busy: () => player?.busy || window.speechSynthesis?.speaking,
+  pause: () => { player?.pause(); window.speechSynthesis?.pause(); },
+  resume: () => { player?.resume(); window.speechSynthesis?.resume(); },
+  stop: () => { player?.stop(); window.speechSynthesis?.cancel(); },
+};
+
+// ---------- 1ターン(考える → 文ごとに話す) ----------
+async function* sse(r) {
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (line.startsWith('data:')) yield JSON.parse(line.slice(5));
+    }
+  }
+}
+const speakable = (t) => t.replace(/[*#`_>~\[\]()\uFF08\uFF09\u300C\u300D]/g, '').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim();
+function queueSentence(turn, text) {
+  const clean = speakable(text);
+  if (!/[\p{L}\p{N}]/u.test(clean)) return;
+  const s = { text: clean, startAt: null };
+  turn.sentences.push(s);
+  turn.chain = turn.chain.then(() => ttsSentence(turn, s)).catch((e) => { if (!turn.abort.signal.aborted) err(e.message || e); });
+}
+function splitSentences(turn, buf, final) {
+  for (;;) {
+    const m = buf.match(/^[\s\S]*?[\u3002\uFF01\uFF1F!?\n]+/);
+    const cut = m ? m[0].length : buf.length > 70 ? buf.lastIndexOf('、') + 1 : 0;
+    if (!cut) break;
+    queueSentence(turn, buf.slice(0, cut)); buf = buf.slice(cut);
+  }
+  if (final && buf.trim()) { queueSentence(turn, buf); buf = ''; }
+  return buf;
+}
+
+async function startTurn(userText, opt = {}) {
+  if (S.turn) interrupt();
+  S.topicsAbort?.abort(); S.topicsAbort = null;
+  clearTimeout(S.nudgeTimer);
+  const mood = { latencySec: S.latency, lastChars: userText ? userText.length : null, interrupts: S.interrupts,
+    justInterrupted: S.justInterrupted, silent: !!opt.nudge };
+  S.justInterrupted = false; S.latency = null;
+  S.history.push({ role: 'user', content: userText || opt.hidden || (opt.greet ? GREET : NUDGE) });
+  const turn = S.turn = { abort: new AbortController(), sentences: [], text: '', chain: Promise.resolve(), el: null };
+  const wantTag = engine() === 'zen'; // ZEN-TTS のときは返事の先頭に声の調子の印を付けてもらう
+  let head = wantTag ? '' : null;
+  setState('thinking');
+  const t0 = performance.now(); let first = 0;
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: turn.abort.signal,
+      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, place: cfg.place, dict: cfg.dict, humor: cfg.humor }, mood, model: cfg.model, emotionTag: wantTag }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '応答の取得に失敗 ' + r.status);
+    let buf = '';
+    for await (const ev of sse(r)) {
+      if (ev.error) throw new Error(ev.error);
+      if (!ev.t) continue;
+      first ||= performance.now() - t0;
+      let piece = ev.t;
+      if (head != null) { // 先頭の [明るく] などを取り出し、読み上げと表示からは外す
+        head += piece;
+        const m = head.match(/^\s*[\[\uFF3B\u3010]([^\]\uFF3D\u3011]{1,8})[\]\uFF3D\u3011]\s*/);
+        if (m) { turn.emotion = EMO[m[1]]; piece = head.slice(m[0].length); head = null; }
+        else if (/^\s*[\[\uFF3B\u3010]/.test(head) && head.length < 14) continue;
+        else { piece = head; head = null; }
+        if (!piece) continue;
+      }
+      turn.text += piece; buf += piece;
+      turn.el ??= log('ai', ''); turn.el.textContent = turn.text; $('#log').scrollTop = 1e9;
+      caption('ai', turn.text);
+      buf = splitSentences(turn, buf, false);
+    }
+    if (head) { turn.text += head; buf += head; }
+    splitSentences(turn, buf, true);
+    await turn.chain;
+    await player?.drained();
+    if (S.turn !== turn) return;
+    if (turn.text.trim()) { S.history.push({ role: 'assistant', content: turn.text.trim() }); note(`返事が出るまで ${(first / 1000).toFixed(1)}秒`); }
+    else err('返事が空でした。設定の「頭脳」を別のモデルに変えてみてください。');
+    S.turn = null; S.held = false;
+    setState(S.on ? 'listening' : 'idle');
+    S.aiDoneAt = performance.now();
+    if (S.queuedTopic) {
+      const next = S.queuedTopic; S.queuedTopic = null;
+      $('#topics-leaves').querySelectorAll('.leaf.queued').forEach((n) => n.classList.remove('queued'));
+      updateTopicsHint();
+      sendUserText(next.prompt);
+      return;
+    }
+    armNudge();
+    refreshTopics();
+  } catch (e) {
+    if (turn.abort.signal.aborted) return;
+    err(e.message || e);
+    if (S.turn === turn) { S.turn = null; setState(S.on ? 'listening' : 'idle'); }
+  }
+}
+
+// 相手が話し始めたら、話し終えたところまでを履歴に残して譲る
+function interrupt() {
+  const t = S.turn; if (!t) return;
+  const now = player ? player.ctx.currentTime : 0;
+  const spoken = t.sentences.filter((s) => s.started || (s.startAt != null && s.startAt <= now)).map((s) => s.text).join('');
+  t.abort.abort(); out.stop();
+  S.turn = null; S.held = false;
+  setState(S.on ? 'listening' : 'idle');
+  if (spoken) {
+    S.history.push({ role: 'assistant', content: spoken + '…(ここで相手が話し始めたので中断)' });
+    if (t.el) { t.el.textContent = spoken; t.el.classList.add('cut'); }
+  } else t.el?.remove();
+}
+function resumeAi() {
+  clearTimeout(S.resumeTimer);
+  if (!S.turn) return;
+  player?.duck(1);
+  if (S.held) { out.resume(); S.held = false; }
+  setState(out.busy() ? 'speaking' : 'thinking');
+}
+function armNudge() {
+  clearTimeout(S.nudgeTimer);
+  if (!S.on || !cfg.nudge || S.nudges >= 2 || cfg.mode === 'listen') return;
+  S.nudgeTimer = setTimeout(() => {
+    if (S.on && S.state === 'listening' && !S.userSpeaking && !S.pending.length) { S.nudges++; startTurn(null, { nudge: true }); }
+  }, 18000);
+}
+
+// ---------- 聞き取りイベント(realtime / HTTP 共通) ----------
+function onUserSpeechStart() {
+  if (faceOn()) nod(true);
+  if (waitSpeech()) return;
+  S.userSpeaking = true;
+  clearTimeout(S.nudgeTimer); clearTimeout(S.commitTimer); clearTimeout(S.resumeTimer);
+  if (S.state === 'listening' && S.aiDoneAt && S.latency == null) S.latency = Math.round((performance.now() - S.aiDoneAt) / 100) / 10;
+  if (S.turn && out.busy()) { // まず声を下げ、話し続けたら止めて待つ
+    player?.duck(0.25);
+    S.holdTimer = setTimeout(() => { if (S.userSpeaking && S.turn) { out.pause(); S.held = true; setState('held'); } }, 600);
+  }
+  if (cfg.aizuchi && !S.turn && cfg.mode === 'talk') S.aizuchiTimer = setTimeout(aiAizuchi, 3500);
+}
+function onUserSpeechStop() {
+  S.userSpeaking = false;
+  nod(false);
+  clearTimeout(S.holdTimer); clearTimeout(S.aizuchiTimer);
+  if (waitSpeech()) return;
+  if (S.turn) S.resumeTimer = setTimeout(resumeAi, 5000); // 文字起こしが届かなければ続きを話す
+  if (S.pending.length) S.commitTimer = setTimeout(commitPending, 1500);
+}
+function onUserPartial(delta) { if (waitSpeech()) return; S.partial += delta; caption('you', S.partial, true); }
+function onUserUtterance(raw) {
+  const text = (raw || '').trim(); S.partial = '';
+  if (cfg.mode === 'listen') {
+    if (text) applyDict(text).then((fixed) => { if (cfg.mode === 'listen') hear(fixed); });
+    return;
+  }
+  if (waitSpeech()) return;
+  if (!text) { resumeAi(); if (S.pending.length) S.commitTimer = setTimeout(commitPending, 500); return; }
+  if (S.turn && AIZUCHI.test(text.replace(/[\u3001\u3002\uFF01\uFF1F!?\s]/g, ''))) { note('相づち「' + text + '」'); resumeAi(); return; }
+  if (S.turn) { interrupt(); S.interrupts++; S.justInterrupted = true; }
+  S.nudges = 0; S.pending.push(text);
+  caption('you', S.pending.join(' '));
+  clearTimeout(S.commitTimer);
+  S.commitTimer = setTimeout(commitPending, 500); // 息継ぎで区切れた発話をまとめる
+}
+async function commitPending() {
+  if (S.userSpeaking || !S.pending.length) return;
+  const raw = S.pending.splice(0).join(' ');
+  const text = await applyDict(raw);
+  if (waitSpeech()) return;
+  caption('you', text);
+  log('you', text);
+  startTurn(text);
+}
+function aiAizuchi() {
+  if (!S.userSpeaking || S.turn || !clips.length) return;
+  player.playClip(clips[Math.floor(Math.random() * clips.length)]);
+  S.aizuchiTimer = setTimeout(aiAizuchi, 5000);
+}
+async function loadClips() {
+  if (!S.caps.tts || clips.length) return;
+  for (const w of ['うん', 'へえ', 'なるほど', 'うんうん']) {
+    try {
+      const r = await ttsRequest(w); if (!r.ok) continue;
+      const f = pcmToF32(new Uint8Array(await r.arrayBuffer())), rate = Number(r.headers.get('x-sample-rate')) || RATE;
+      const b = player.ctx.createBuffer(1, f.length, rate); b.copyToChannel(f, 0); clips.push(b);
+    } catch {}
+  }
+}
+
+// ---------- マイク ----------
+async function startMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  const ctx = new AudioContext({ sampleRate: RATE });
+  await ctx.audioWorklet.addModule('mic-worklet.js');
+  const node = new AudioWorkletNode(ctx, 'mic'), mute = ctx.createGain(); mute.gain.value = 0;
+  ctx.createMediaStreamSource(stream).connect(node); node.connect(mute); mute.connect(ctx.destination);
+  node.port.onmessage = (e) => onMicFrame(ctx.sampleRate === RATE ? e.data : resample(e.data, ctx.sampleRate));
+  mic = { stream, ctx };
+}
+function resample(f, from, to = RATE) {
+  if (from === to) return f;
+  const n = Math.round(f.length * to / from), o = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const p = i * from / to, a = Math.floor(p), b = Math.min(a + 1, f.length - 1); o[i] = f[a] + (f[b] - f[a]) * (p - a); }
+  return o;
+}
+function onMicFrame(f32) {
+  let sum = 0; for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+  const rms = Math.sqrt(sum / f32.length);
+  $('#orb').style.setProperty('--lv', Math.min(1, rms * 12).toFixed(2));
+  const i16 = new Int16Array(f32.length);
+  for (let i = 0; i < f32.length; i++) i16[i] = Math.max(-1, Math.min(1, f32[i])) * 32767;
+  if (S.asrMode === 'realtime' && S.ws?.readyState === 1) {
+    S.ws.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: btoa(String.fromCharCode(...new Uint8Array(i16.buffer))) }));
+  } else if (S.asrMode === 'http') clientVad(i16, rms);
+  else if (S.asrMode === 'sherpa') sherpaFeed(f32);
+}
+
+// ---------- 聞き取り A: realtime(WebSocket + サーバー側の発話検出) ----------
+function connectAsr() {
+  if (!S.caps.asr) { S.asrMode = 'off'; chip('#c-asr', false, '聞き取り: モデルなし(文字入力のみ)'); return; }
+  if (!S.caps.vad) return useHttpAsr('発話検出モデルなし');
+  const ws = S.ws = new WebSocket(`ws://${location.host}/speech/v1/realtime?model=${encodeURIComponent(S.caps.asr)}`);
+  let ready = false;
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'session.update', session: { type: 'transcription', audio: { input: {
+    format: { type: 'audio/pcm', rate: RATE }, transcription: { model: S.caps.asr }, turn_detection: { type: 'server_vad' } } } } }));
+  ws.onmessage = (m) => {
+    const ev = JSON.parse(m.data);
+    switch (ev.type) {
+      case 'session.updated': ready = true; S.wsRetry = 0; S.asrMode = 'realtime'; chip('#c-asr', true, '聞き取り: ' + S.caps.asr + ' (常時)'); break;
+      case 'input_audio_buffer.speech_started': onUserSpeechStart(); break;
+      case 'input_audio_buffer.speech_stopped': onUserSpeechStop(); break;
+      case 'conversation.item.input_audio_transcription.delta': onUserPartial(ev.delta || ''); break;
+      case 'conversation.item.input_audio_transcription.completed': onUserUtterance(ev.transcript); break;
+      case 'conversation.item.input_audio_transcription.failed': onUserUtterance(''); break;
+      case 'error':
+        err('聞き取り(realtime): ' + (ev.error?.message || JSON.stringify(ev)));
+        if (!ready) { S.asrMode = 'http'; ws.close(); useHttpAsr('realtime の設定が通らない'); }
+    }
+  };
+  ws.onclose = () => {
+    if (!S.on || S.asrMode === 'http') return;
+    if (ready && S.wsRetry++ < 5) setTimeout(connectAsr, 1500);
+    else useHttpAsr('realtime に接続できない');
+  };
+}
+
+// ---------- 聞き取り C: sherpa-onnx + ReazonSpeech(ブラウザ内の WASM。発話検出つき、話し終えてから確定) ----------
+// 配布物の JS は時期によって API が違うため、新旧どちらでも動くようにしている。
+const SH_RATE = 16000;
+let sherpa = null; // { vad, vadStream?, buffer?, win?, recognizer, detected }
+function loadScript(src) {
+  return new Promise((ok, ng) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => ng(new Error(src + ' を読み込めません')); document.head.append(el); });
+}
+function sherpaModule() {
+  if (sherpaModule.ready) return sherpaModule.ready;
+  const dir = 'vendor/sherpa-ja/';
+  return (sherpaModule.ready = new Promise((ok, ng) => {
+    let last = 0;
+    window.Module = {
+      locateFile: (p) => dir + p,
+      setStatus: (t) => { // 例: "Downloading data... (12345/171000000)"
+        const m = /\((\d+(?:\.\d+)?)\s*(MB)?\s*\/\s*(\d+(?:\.\d+)?)/.exec(t || '');
+        if (!m) return;
+        const pct = Math.floor(Number(m[1]) / Number(m[3]) * 10) * 10;
+        if (pct > last && pct < 100) { last = pct; note(`sherpa-onnx のモデルを読み込み中 ${pct}%`); }
+      },
+      onRuntimeInitialized: () => ok(window.Module),
+      onAbort: (e) => ng(new Error('sherpa-onnx を初期化できません: ' + e)),
+    };
+    (async () => {
+      if (S.caps.sherpa?.onlineStream) await loadScript(dir + 'sherpa-onnx-online-stream.js');
+      await loadScript(dir + 'sherpa-onnx-asr.js');
+      await loadScript(dir + 'sherpa-onnx-vad.js');
+      await loadScript(dir + 'sherpa-onnx-wasm-main-vad-asr.js');
+    })().catch(ng);
+  }));
+}
+async function startSherpa() {
+  note('sherpa-onnx + ReazonSpeech を読み込んでいます。初回は約170MBを読み込みます。');
+  const M = await sherpaModule();
+  if (!sherpa) {
+    const has = (f) => { const n = M.lengthBytesUTF8(f) + 1, b = M._malloc(n); M.stringToUTF8(f, b, n); const r = M._SherpaOnnxFileExists(b); M._free(b); return r == 1; };
+    const g = (name, legacy) => globalThis[Symbol.for('sherpaOnnx.' + name)] || legacy;
+    // 認識器: 同梱されているモデルの種類をファイル名で見分ける
+    const modelConfig = { debug: 0, tokens: './tokens.txt' };
+    if (has('transducer-encoder.onnx')) { modelConfig.transducer = { encoder: './transducer-encoder.onnx', decoder: './transducer-decoder.onnx', joiner: './transducer-joiner.onnx' }; modelConfig.modelType = 'transducer'; }
+    else if (has('nemo-transducer-encoder.onnx')) { modelConfig.transducer = { encoder: './nemo-transducer-encoder.onnx', decoder: './nemo-transducer-decoder.onnx', joiner: './nemo-transducer-joiner.onnx' }; modelConfig.modelType = 'nemo_transducer'; }
+    else if (has('sense-voice.onnx')) modelConfig.senseVoice = { model: './sense-voice.onnx', useInverseTextNormalization: 1 };
+    else if (has('zipformer-ctc.onnx')) modelConfig.zipformerCtc = { model: './zipformer-ctc.onnx' };
+    else throw new Error('sherpa-onnx の配布物に対応するモデルが見つかりません');
+    const Rec = g('OfflineRecognizer', typeof OfflineRecognizer !== 'undefined' ? OfflineRecognizer : null);
+    const mkVad = g('createVad', typeof createVad !== 'undefined' ? createVad : null);
+    if (!Rec || !mkVad) throw new Error('sherpa-onnx の JS が想定と違います(OfflineRecognizer / createVad がありません)');
+    const recognizer = new Rec({ modelConfig }, M);
+    const vadCfg = { sileroVad: { model: has('silero_vad.onnx') ? 'silero_vad.onnx' : '', minSilenceDuration: 0.5 }, tenVad: { model: !has('silero_vad.onnx') && has('ten-vad.onnx') ? 'ten-vad.onnx' : '', minSilenceDuration: 0.5 },
+      fireRedVad: { model: '', minSilenceDuration: 0.5 }, numThreads: 1, provider: 'cpu', bufferSizeInSeconds: 30 };
+    let vad; try { vad = mkVad(M, vadCfg); } catch { vad = mkVad(M); } // 旧版は設定を受け取らないものがある
+    sherpa = { recognizer, vad, detected: false };
+    if (typeof vad.createStream === 'function') sherpa.vadStream = vad.createStream(); // 新しい API
+    else { // 旧 API: 自前のバッファから決まった長さずつ渡す
+      const CB = typeof CircularBuffer !== 'undefined' ? CircularBuffer : null;
+      if (!CB) throw new Error('sherpa-onnx の JS が想定と違います(CircularBuffer がありません)');
+      sherpa.buffer = new CB(30 * SH_RATE, M);
+      sherpa.win = vad.config?.sileroVad?.windowSize || 512;
+    }
+  }
+  S.asrMode = 'sherpa';
+  chip('#c-asr', true, '聞き取り: sherpa-onnx ReazonSpeech (常時)');
+  note('sherpa-onnx の準備ができました');
+}
+function sherpaFeed(f24) {
+  const sh = sherpa; if (!sh) return;
+  const s = resample(f24, RATE, SH_RATE);
+  sherpaKeep(s);
+  const mark = (d) => { if (d === sh.detected) return; sh.detected = d; if (d) onUserSpeechStart(); else onUserSpeechStop(); };
+  const drain = (empty, front, pop) => { while (!empty()) { const seg = front(); pop(); sherpaDecode(sherpaWithLeadIn(seg)); } };
+  try {
+    if (sh.vadStream) {
+      const v = sh.vad, st = sh.vadStream;
+      st.acceptWaveform(SH_RATE, s);
+      while (v.isReady(st)) { v.process(st); mark(!!v.isDetected(st)); drain(() => v.isEmpty(st), () => v.front(st), () => v.pop(st)); }
+      drain(() => v.isEmpty(st), () => v.front(st), () => v.pop(st));
+    } else {
+      const v = sh.vad, b = sh.buffer;
+      b.push(s);
+      while (b.size() > sh.win) { v.acceptWaveform(b.get(b.head(), sh.win)); b.pop(sh.win); mark(!!v.isDetected()); drain(() => v.isEmpty(), () => v.front(), () => v.pop()); }
+    }
+  } catch (e) { err('聞き取り(sherpa-onnx): ' + (e.message || e)); S.asrMode = 'off'; }
+}
+// 発話検出は話し始めを0.4秒ほど取りこぼす(「はやくおじいさんに」が「いさんに」になる)。
+// 直近の音声を自前で持っておき、検出された区間の手前0.6秒を足してから認識にかける。
+const SH_KEEP = SH_RATE * 40, SH_LEAD = Math.round(SH_RATE * 0.6);
+const shHist = { buf: new Float32Array(SH_KEEP), total: 0, lastEnd: 0 };
+function sherpaKeep(s) {
+  const h = shHist;
+  for (let i = 0; i < s.length; i++) h.buf[(h.total + i) % SH_KEEP] = s[i];
+  h.total += s.length;
+}
+function sherpaWithLeadIn(seg) {
+  const h = shHist, start = Number(seg.start), n = seg.samples.length;
+  if (!Number.isFinite(start) || start < 0 || start + n > h.total || h.total - start > SH_KEEP - SH_LEAD) return seg.samples;
+  const from = Math.max(start - SH_LEAD, h.lastEnd, h.total - SH_KEEP, 0);
+  h.lastEnd = start + n;
+  if (from >= start) return seg.samples;
+  const out = new Float32Array(start - from + n);
+  for (let i = from; i < start; i++) out[i - from] = h.buf[i % SH_KEEP];
+  out.set(seg.samples, start - from);
+  return out;
+}
+function sherpaDecode(samples) {
+  if (samples.length < SH_RATE * 0.25) return onUserUtterance(''); // 0.25秒未満は物音として捨てる
+  const copy = new Float32Array(samples);
+  setTimeout(() => { // 認識は画面を一瞬止めるので、表示の更新を先に通す
+    if (!sherpa) return;
+    try {
+      const t0 = performance.now(), stream = sherpa.recognizer.createStream();
+      stream.acceptWaveform(SH_RATE, copy);
+      sherpa.recognizer.decode(stream);
+      const text = sherpa.recognizer.getResult(stream).text || '';
+      stream.free();
+      console.debug(`[sherpa] ${(copy.length / SH_RATE).toFixed(1)}秒の発話を ${Math.round(performance.now() - t0)}ms で認識`);
+      onUserUtterance(text);
+    } catch (e) { err('聞き取り(sherpa-onnx): ' + (e.message || e)); onUserUtterance(''); }
+  }, 0);
+}
+
+// ---------- 聞き取り B: ブラウザ側で発話を切り出して HTTP で認識(代替経路) ----------
+const vad = { floor: 0.004, on: false, hot: 0, cold: 0, pre: [], chunks: [], voiced: 0 };
+function useHttpAsr(why) {
+  S.asrMode = 'http';
+  chip('#c-asr', true, '聞き取り: ' + S.caps.asr + ' (発話ごと)');
+  note(`聞き取りを発話ごとの方式に切り替えました(${why})`);
+}
+function clientVad(i16, rms) {
+  if (waitSpeech()) { vad.on = false; vad.hot = 0; vad.chunks = []; return; }
+  const th = Math.max(0.012, vad.floor * 3.5);
+  if (!vad.on) {
+    vad.floor = vad.floor * 0.95 + Math.min(rms, 0.05) * 0.05;
+    vad.pre.push(i16); if (vad.pre.length > 4) vad.pre.shift();
+    vad.hot = rms > th ? vad.hot + 1 : 0;
+    if (vad.hot >= 2) { vad.on = true; vad.chunks = vad.pre.splice(0); vad.voiced = 2; vad.cold = 0; onUserSpeechStart(); }
+    return;
+  }
+  vad.chunks.push(i16);
+  if (rms > th) { vad.voiced++; vad.cold = 0; } else vad.cold++;
+  if (vad.cold >= 7 || vad.chunks.length > 300) {
+    const chunks = vad.chunks, voiced = vad.voiced;
+    vad.on = false; vad.hot = 0; vad.chunks = [];
+    onUserSpeechStop();
+    if (voiced >= 3) transcribe(chunks); else onUserUtterance('');
+  }
+}
+async function transcribe(chunks) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), wav = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o, s) => [...s].forEach((c, i) => wav.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); wav.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true);
+  wav.setUint16(22, 1, true); wav.setUint32(24, RATE, true); wav.setUint32(28, RATE * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true);
+  str(36, 'data'); wav.setUint32(40, n * 2, true);
+  let o = 44; for (const c of chunks) for (const v of c) { wav.setInt16(o, v, true); o += 2; }
+  const fd = new FormData();
+  fd.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav'); fd.append('model', S.caps.asr);
+  try {
+    const r = await fetch('/speech/v1/audio/transcriptions', { method: 'POST', body: fd });
+    if (!r.ok) throw new Error(`聞き取りに失敗 (${r.status}): ${(await r.text()).slice(0, 200)}`);
+    onUserUtterance((await r.json()).text);
+  } catch (e) { err(e.message || e); onUserUtterance(''); }
+}
+
+// ---------- 聞き役モード(声を出さず、要約と次のネタを画面に出す) ----------
+function hear(text) {
+  S.heard.push(text); log('you', text); caption('you', text);
+  if (!S.userSpeaking) { nod(true); nod(false, 2800); } // 文字で入れたときも、受け止めた合図に2回うなずく
+  clearTimeout(S.digestTimer);
+  const fresh = S.heard.slice(S.digested), chars = fresh.join('').length;
+  const due = (fresh.length >= 4 || chars >= 120) && Date.now() - S.digestAt > 20000;
+  S.digestTimer = setTimeout(runDigest, due ? 0 : 45000); // たまったらすぐ、そうでなければ話が途切れて45秒後
+}
+async function runDigest() {
+  clearTimeout(S.digestTimer);
+  if (S.digesting) return;
+  const upTo = S.heard.length, lines = S.heard.slice(S.digested, upTo);
+  if (!lines.length && !S.summary) return;
+  S.digesting = true; $('#dg-refresh').disabled = true; $('#dg-time').textContent = 'まとめています…';
+  try {
+    const r = await fetch('/api/digest', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lines, prevSummary: S.summary, profile: { gen: cfg.gen, place: cfg.place, dict: cfg.dict }, model: cfg.model }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '要約の取得に失敗 ' + r.status);
+    S.summary = d.summary || S.summary; S.digested = upTo; S.digestAt = Date.now();
+    const sum = $('#dg-summary'); sum.textContent = S.summary; sum.classList.toggle('dg-empty', !S.summary);
+    $('#dg-topics').replaceChildren(...d.topics.map((t) => {
+      const li = document.createElement('li'), b = document.createElement('b'), sp = document.createElement('span');
+      b.textContent = t.title; sp.textContent = t.hook; li.append(b, sp); return li;
+    }));
+    $('#dg-time').textContent = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) + ' 更新';
+  } catch (e) { err(e.message || e); $('#dg-time').textContent = '更新できませんでした'; }
+  S.digesting = false; $('#dg-refresh').disabled = false;
+  if (S.heard.length > S.digested) S.digestTimer = setTimeout(runDigest, 45000);
+}
+function setMode(mode, initial) {
+  const was = cfg.mode; cfg.mode = mode;
+  localStorage.setItem('chanoma', JSON.stringify(cfg));
+  document.body.classList.toggle('listen', mode === 'listen');
+  $('#m-talk').setAttribute('aria-checked', mode === 'talk'); $('#m-listen').setAttribute('aria-checked', mode === 'listen');
+  $('#digest').hidden = mode !== 'listen';
+  showFace();
+  if (!S.on) { $('#toggle').textContent = mode === 'listen' ? '聞きはじめる' : '話しはじめる'; $('#caption').className = 'caption'; $('#caption').textContent = mode === 'listen' ? '「聞きはじめる」を押すと、声を出さずに会話を聞き取ります。' : '「話しはじめる」を押すと、こちらから声をかけます。'; }
+  $('#text').placeholder = mode === 'listen' ? '聞き取りの代わりに文字で入れる' : '文字で話しかける(マイクなしでも使えます)';
+  if (initial || was === mode) return;
+  if (mode === 'listen') { // 話の途中でも黙る
+    for (const t of ['nudgeTimer', 'commitTimer', 'resumeTimer', 'holdTimer', 'aizuchiTimer']) clearTimeout(S[t]);
+    interrupt(); S.pending = []; setState(S.on ? 'listening' : 'idle');
+    note('聞き役に切り替えました。声は出しません。');
+  } else {
+    clearTimeout(S.digestTimer); setState(S.state);
+    note('話し相手に切り替えました。');
+    const recent = S.heard.slice(S.digested).slice(-6).join(' / ');
+    if (S.on && (S.summary || recent)) startTurn(null, { hidden: JOIN(S.summary, recent) }); // 聞いていた内容を踏まえて会話に加わる
+    else { armNudge(); if (!S.topics.length) refreshTopics(); }
+  }
+}
+$('#m-talk').onclick = () => setMode('talk');
+$('#m-listen').onclick = () => setMode('listen');
+$('#dg-refresh').onclick = runDigest;
+
+// ---------- 話し相手モード: 話題の候補(枝葉) ----------
+function updateTopicsHint(preview = '') {
+  const el = $('#topics-hint');
+  if (preview) el.textContent = '「' + preview + '」';
+  else if (S.queuedTopic) el.textContent = '話し終えてから「' + (S.queuedTopic.label || S.queuedTopic.prompt) + '」へ進みます';
+  else el.textContent = '';
+}
+function renderTopics(list) {
+  const wrap = $('#topics-leaves');
+  wrap.querySelectorAll('.leaf').forEach((n) => n.remove());
+  for (const t of list.slice(0, 4)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'leaf' + (S.queuedTopic?.prompt === t.prompt ? ' queued' : '');
+    btn.title = t.prompt;
+    const sp = document.createElement('span');
+    sp.textContent = t.label;
+    btn.append(sp);
+    btn.onmouseenter = btn.onfocus = () => updateTopicsHint(t.prompt);
+    btn.onmouseleave = btn.onblur = () => updateTopicsHint();
+    btn.onclick = () => pickTopic(t, btn);
+    wrap.append(btn);
+  }
+}
+async function sendUserText(text) {
+  player ??= new Player(); await player.ctx.resume();
+  if (S.turn) { S.interrupts++; S.justInterrupted = true; }
+  S.nudges = 0; log('you', text); caption('you', text);
+  startTurn(text);
+}
+function pickTopic(t, btn) {
+  if (waitSpeech()) {
+    if (S.queuedTopic?.prompt === t.prompt) { S.queuedTopic = null; btn.classList.remove('queued'); updateTopicsHint(); return; }
+    S.queuedTopic = t;
+    $('#topics-leaves').querySelectorAll('.leaf').forEach((n) => n.classList.toggle('queued', n === btn));
+    updateTopicsHint();
+    return;
+  }
+  sendUserText(t.prompt);
+}
+async function refreshTopics({ fresh = false } = {}) {
+  if (cfg.mode !== 'talk' || S.turn) return;
+  S.topicsAbort?.abort();
+  const ac = S.topicsAbort = new AbortController();
+  const btn = $('#topics-refresh');
+  btn.disabled = true;
+  if (!S.topics.length) $('#topics-hint').textContent = '話題の芽を育てています…';
+  try {
+    const r = await fetch('/api/topics', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+      body: JSON.stringify({
+        messages: S.history.slice(-8),
+        profile: { gen: cfg.gen, place: cfg.place },
+        model: cfg.model,
+        exclude: fresh ? S.topics.map((t) => t.label) : [],
+      }),
+    });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (ac.signal.aborted) return;
+    if (Array.isArray(d.topics) && d.topics.length) { S.topics = d.topics; renderTopics(S.topics); }
+  } catch {} finally {
+    if (!S.topicsAbort || S.topicsAbort === ac) {
+      if (S.topicsAbort === ac) S.topicsAbort = null;
+      btn.disabled = false;
+      updateTopicsHint();
+    }
+  }
+}
+$('#topics-refresh').onclick = () => refreshTopics({ fresh: true });
+
+// ---------- 辞書による文字起こし修正(即時置換 + Laya 文脈判定) ----------
+const normKey = (s) => String(s).replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[A-Z]/g, (c) => c.toLowerCase());
+function findLocalSpans(text, dict) {
+  const byKey = new Map();
+  for (const e of dict) {
+    for (const a of e.aliases || []) {
+      const k = normKey(a);
+      if (!k) continue;
+      const list = byKey.get(k) || [];
+      if (!list.some((x) => x.word === e.word)) list.push(e);
+      byKey.set(k, list);
+    }
+  }
+  const keys = [...byKey.keys()].sort((a, b) => b.length - a.length);
+  if (!keys.length) return [];
+  const norm = normKey(text), spans = [];
+  for (let i = 0; i < norm.length;) {
+    let hit = null;
+    for (const k of keys) { if (norm.startsWith(k, i)) { hit = k; break; } }
+    if (!hit) { i++; continue; }
+    const matched = text.slice(i, i + hit.length), candidates = byKey.get(hit);
+    if (!(candidates.length === 1 && matched === candidates[0].word)) spans.push({ start: i, end: i + hit.length, matched, candidates });
+    i += hit.length;
+  }
+  return spans;
+}
+function applyLocalRules(text, spans) {
+  let out = '', cur = 0;
+  const changes = [];
+  for (const sp of spans) {
+    out += text.slice(cur, sp.start);
+    if (sp.candidates.length === 1 && !sp.candidates[0].context && sp.candidates[0].word !== sp.matched) {
+      out += sp.candidates[0].word;
+      changes.push({ from: sp.matched, to: sp.candidates[0].word, method: 'rule' });
+    } else out += sp.matched;
+    cur = sp.end;
+  }
+  out += text.slice(cur);
+  return { text: out, changes };
+}
+async function applyDict(raw) {
+  if (!raw || !cfg.dict.length) return raw;
+  const spans = findLocalSpans(raw, cfg.dict);
+  if (!spans.length) return raw;
+  const needsLaya = spans.some((sp) => sp.candidates.length > 1 || sp.candidates[0].context);
+  let res;
+  if (needsLaya && S.caps.laya) {
+    try {
+      const r = await fetch('/api/fix-transcript', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: raw, dict: cfg.dict, history: S.history.slice(-4) }),
+      });
+      if (r.ok) res = await r.json();
+    } catch {}
+  }
+  res ??= applyLocalRules(raw, spans);
+  if (res.changes?.length) {
+    note('辞書で修正: ' + res.changes.map((c) => `「${c.from}」→「${c.to}」${c.method === 'laya' ? '(Laya)' : ''}`).join('、'));
+  }
+  return res.text || raw;
+}
+function saveDict() {
+  localStorage.setItem('chanoma', JSON.stringify(cfg));
+  renderDict();
+  updateLayaBadge();
+}
+function updateLayaBadge() {
+  const b = $('#laya-badge');
+  if (!b) return;
+  const n = cfg.dict.length ? cfg.dict.length + '語・' : '';
+  b.className = 'sum-badge' + (S.caps.laya ? ' ok' : '');
+  b.textContent = n + (S.caps.laya ? 'Laya連携中' : 'Laya未起動');
+}
+function renderDict() {
+  const ul = $('#dict-list');
+  if (!cfg.dict.length) { ul.innerHTML = '<li class="dict-empty">まだ登録がありません</li>'; return; }
+  ul.replaceChildren(...cfg.dict.map((e, i) => {
+    const li = document.createElement('li'); li.className = 'dict-item';
+    const head = document.createElement('div'); head.className = 'dict-item-head';
+    const b = document.createElement('b'); b.textContent = e.word;
+    const mode = document.createElement('button');
+    mode.type = 'button'; mode.className = 'dict-mode' + (e.context ? ' ctx' : '');
+    mode.textContent = e.context ? '文脈(Laya)' : '即時置換';
+    mode.title = 'クリックで即時置換 / 文脈で判断(Laya)を切り替え';
+    mode.onclick = () => { cfg.dict[i].context = !cfg.dict[i].context; saveDict(); };
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'dict-del'; del.textContent = '×'; del.title = '削除';
+    del.onclick = () => { cfg.dict.splice(i, 1); saveDict(); };
+    head.append(b, mode, del);
+    li.append(head);
+    const meta = [];
+    if (e.aliases?.length) meta.push(e.aliases.join('、'));
+    if (e.note) meta.push(e.note);
+    if (meta.length) { const m = document.createElement('div'); m.className = 'dict-meta'; m.textContent = meta.join(' ／ '); li.append(m); }
+    return li;
+  }));
+}
+function upsertDictEntry({ word, aliases = [], note: noteText = '', context = false }, { append = false } = {}) {
+  const cleanWord = String(word || '').trim().slice(0, 40);
+  if (!cleanWord) return null;
+  const cleanAliases = [...new Set(aliases.map((s) => String(s).trim().slice(0, 40)).filter(Boolean))];
+  const idx = cfg.dict.findIndex((x) => x.word === cleanWord);
+  if (idx >= 0) {
+    cfg.dict[idx] = {
+      word: cleanWord,
+      aliases: [...new Set([...(cfg.dict[idx].aliases || []), ...cleanAliases])],
+      note: noteText || cfg.dict[idx].note || '',
+      context: context || !!cfg.dict[idx].context,
+    };
+    return 'updated';
+  }
+  const entry = { word: cleanWord, aliases: cleanAliases, note: noteText, context: !!context };
+  if (append) cfg.dict.push(entry); else cfg.dict.unshift(entry);
+  return 'added';
+}
+$('#dict-form').onsubmit = (e) => {
+  e.preventDefault();
+  const word = $('#d-word').value.trim(); if (!word) return;
+  const aliases = $('#d-aliases').value.split(/[,、，;\n|｜]+/);
+  upsertDictEntry({ word, aliases, note: $('#d-note').value.trim(), context: $('#d-ctx').checked });
+  $('#d-word').value = ''; $('#d-aliases').value = ''; $('#d-note').value = ''; $('#d-ctx').checked = false;
+  saveDict();
+};
+$('#dict-import').onclick = () => $('#dict-file').click();
+$('#dict-file').onchange = async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const r = await fetch('/api/dict/import?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '取り込みに失敗しました');
+    let added = 0, updated = 0;
+    for (const entry of d.entries || []) {
+      const st = upsertDictEntry(entry, { append: true });
+      if (st === 'added') added++; else if (st === 'updated') updated++;
+    }
+    saveDict();
+    note(`辞書を取り込みました(${(d.format || '').toUpperCase()}): 新規 ${added}件` + (updated ? `、更新 ${updated}件` : ''));
+  } catch (ex) { err(ex.message || ex); }
+};
+$('#dict-export').onclick = () => {
+  const esc = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const rows = [['正しい表記', '読み・誤変換', '文脈メモ', '文脈で判断'],
+    ...cfg.dict.map((e) => [e.word, (e.aliases || []).join('、'), e.note || '', e.context ? '1' : ''])];
+  const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'chanoma-dict.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+// ---------- 文字起こしからマウス選択で辞書登録 ----------
+let selState = null;
+function closeSelPop() {
+  selState = null;
+  $('#sel-pop').hidden = true;
+  $('#sel-form').hidden = true;
+  $('#sel-trigger').hidden = false;
+}
+function placeSelPop(rect) {
+  const pop = $('#sel-pop');
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const left = Math.max(8, Math.min(window.innerWidth - w - 8, rect.left + rect.width / 2 - w / 2));
+  const above = rect.top - h - 8;
+  const top = above >= 8 ? above : Math.min(window.innerHeight - h - 8, rect.bottom + 8);
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+function findTranscriptSelection() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const text = sel.toString().trim();
+  if (!text || text.length > 40 || /[\r\n]/.test(text)) return null;
+  const hostOf = (node) => {
+    const el = node?.nodeType === 1 ? node : node?.parentElement;
+    if (!el) return null;
+    const msg = el.closest('#log .msg.you');
+    if (msg) return msg;
+    const cap = el.closest('#caption.you');
+    if (cap && !el.closest('.who')) return cap.querySelector('span:not(.who)') || cap;
+    return null;
+  };
+  const a = hostOf(sel.anchorNode), b = hostOf(sel.focusNode);
+  if (!a || a !== b) return null;
+  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  if (!rect.width && !rect.height) return null;
+  return { text, el: a, rect };
+}
+document.addEventListener('mouseup', (e) => {
+  if ($('#sel-pop').contains(e.target)) return;
+  setTimeout(() => {
+    const hit = findTranscriptSelection();
+    if (!hit) { if ($('#sel-form').hidden) closeSelPop(); return; }
+    selState = hit;
+    $('#sel-trigger').textContent = `「${hit.text}」を辞書登録`;
+    $('#sel-trigger').hidden = false;
+    $('#sel-form').hidden = true;
+    placeSelPop(hit.rect);
+  }, 0);
+});
+document.addEventListener('mousedown', (e) => { if (!$('#sel-pop').hidden && !$('#sel-pop').contains(e.target)) closeSelPop(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sel-pop').hidden) closeSelPop(); });
+$('#sel-close').onclick = closeSelPop;
+$('#sel-trigger').onclick = () => {
+  if (!selState) return;
+  $('#sel-trigger').hidden = true;
+  $('#sel-form').hidden = false;
+  $('#sel-from').textContent = selState.text;
+  $('#sel-word').value = '';
+  $('#sel-note').value = '';
+  $('#sel-ctx').checked = false;
+  placeSelPop(selState.rect);
+  $('#sel-word').focus();
+};
+$('#sel-form').onsubmit = (e) => {
+  e.preventDefault();
+  if (!selState) return;
+  const from = selState.text, word = $('#sel-word').value.trim();
+  if (!word) return;
+  upsertDictEntry({ word, aliases: [from], note: $('#sel-note').value.trim(), context: $('#sel-ctx').checked });
+  saveDict();
+  if (selState.el?.textContent?.includes(from) && from !== word) {
+    selState.el.textContent = selState.el.textContent.replaceAll(from, word);
+    for (let i = S.history.length - 1; i >= 0; i--) {
+      if (S.history[i].role === 'user' && S.history[i].content.includes(from)) { S.history[i].content = S.history[i].content.replaceAll(from, word); break; }
+    }
+    for (let i = S.heard.length - 1; i >= 0; i--) {
+      if (S.heard[i].includes(from)) { S.heard[i] = S.heard[i].replaceAll(from, word); break; }
+    }
+  }
+  note(`辞書に登録しました: 「${from}」→「${word}」`);
+  window.getSelection()?.removeAllRanges();
+  closeSelPop();
+};
+
+// ---------- 起動・設定 ----------
+async function refreshStatus() {
+  try {
+    const st = await (await fetch('/api/status')).json();
+    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, laya: !!st.laya?.ok };
+    updateLayaBadge();
+    const ae = asrEngine();
+    if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
+    const eng = engine();
+    chip('#c-tts', eng !== 'browser', eng === 'speech' ? '声: ' + st.speech.tts : eng === 'zen' ? '声: ZEN-TTS (' + cfg.zenVoice + ')' : '声: ブラウザ内蔵で代替');
+    $('#credit').hidden = eng !== 'zen';
+    if (eng === 'zen' && S.on) loadZen();
+    chip('#c-llm', !!st.llm.model, st.llm.model ? '頭脳: ' + (st.llm.models.includes(cfg.model) ? cfg.model : st.llm.model) : '頭脳: 未設定');
+    if (st.llm.hint) note(st.llm.hint);
+    $('#f-place').placeholder = st.defaultPlace;
+    $('#f-model').replaceChildren(...st.llm.models.map((m) => new Option(m, m, false, m === cfg.model)));
+  } catch (e) { err('サーバーに接続できません: ' + e.message); }
+}
+function warmLlm() { // モデルを先にメモリへ載せる
+  fetch('/api/warmup?model=' + encodeURIComponent(cfg.model)).then((r) => r.json()).then((d) => { if (d.ok && d.ms > 3000) note(`頭脳(${d.model})の読み込みに ${(d.ms / 1000).toFixed(0)}秒かかりました`); }).catch(() => {});
+}
+async function refreshToday() {
+  try {
+    const c = await (await fetch('/api/context?place=' + encodeURIComponent(cfg.place))).json();
+    const w = c.weather;
+    $('#today').textContent = `${c.date}(${c.wareki})` + (w ? ` ・ ${w.place} ${w.now.sky} ${w.now.temp}℃` : '');
+  } catch {}
+}
+async function start() {
+  player ??= new Player(); await player.ctx.resume();
+  await refreshStatus();
+  S.on = true; $('#toggle').textContent = '終わる';
+  if (engine() === 'zen' && cfg.mode === 'talk') loadZen();
+  if (cfg.asr !== 'speech' && !S.caps.sherpa) note((asrEngine() === 'speech' ? 'sherpa-onnx が未取得のため、speech.cpp で聞き取ります。' : '') + 'sherpa-onnx がまだ取得されていません。ターミナルで `npm run vendor:sherpa` を実行してから、ページを再読み込みしてください。');
+  try { const ae = asrEngine(); if (ae === 'sherpa') { await startMic(); await startSherpa(); } else { await startMic(); connectAsr(); } }
+  catch (e) { chip('#c-asr', false, '聞き取り: 使えません(文字入力のみ)'); note('聞き取りを始められません: ' + (e.message || e)); }
+  if (cfg.aizuchi) loadClips();
+  if (cfg.mode === 'talk') startTurn(null, { greet: true }); else setState('listening');
+}
+function stop() {
+  S.on = false; $('#toggle').textContent = cfg.mode === 'listen' ? '聞きはじめる' : '話しはじめる';
+  for (const t of ['nudgeTimer', 'commitTimer', 'resumeTimer', 'holdTimer', 'aizuchiTimer']) clearTimeout(S[t]);
+  if (cfg.mode === 'listen' && S.heard.length > S.digested) runDigest();
+  S.queuedTopic = null; updateTopicsHint();
+  $('#topics-leaves').querySelectorAll('.leaf.queued').forEach((n) => n.classList.remove('queued'));
+  interrupt(); S.asrMode = 'off'; S.ws?.close(); S.pending = []; S.userSpeaking = false;
+  mic?.stream.getTracks().forEach((t) => t.stop()); mic?.ctx.close(); mic = null;
+  setState('idle'); refreshStatus();
+}
+$('#toggle').onclick = () => (S.on ? stop() : start());
+$('#textform').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('#text').value.trim(); if (!text) return;
+  $('#text').value = '';
+  if (cfg.mode === 'listen') return hear(text);
+  if (waitSpeech()) {
+    S.queuedTopic = { label: text.slice(0, 14), prompt: text };
+    $('#topics-leaves').querySelectorAll('.leaf.queued').forEach((n) => n.classList.remove('queued'));
+    updateTopicsHint();
+    note('いまの話が終わってから伝えます: ' + text);
+    return;
+  }
+  sendUserText(text);
+};
+for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+  const el = $(id), isCheck = el.type === 'checkbox';
+  if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
+  el.onchange = () => {
+    cfg[key] = isCheck ? el.checked : el.value.trim();
+    localStorage.setItem('chanoma', JSON.stringify(cfg));
+    if (key === 'place') { refreshToday(); refreshTopics(); }
+    if (key === 'gen') refreshTopics();
+    if (key === 'waitEnd' && cfg.waitEnd && S.held) resumeAi();
+    if (key === 'model' || key === 'tts' || key === 'zenVoice') refreshStatus();
+    if (key === 'model') warmLlm();
+    if (key === 'face') { showFace(); setState(S.state); }
+    if (key === 'scene') document.body.dataset.scene = cfg.scene;
+    if (key === 'asr') { if (S.on) note('聞き取りの方式は、いったん「終わる」を押してから始め直すと切り替わります。'); else refreshStatus(); }
+    if (key === 'aizuchi' && cfg.aizuchi && S.on) loadClips();
+  };
+}
+document.body.dataset.scene = cfg.scene;
+setMode(cfg.mode, true);
+renderDict(); updateLayaBadge();
+refreshStatus().then(warmLlm); refreshToday(); refreshTopics();

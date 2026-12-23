@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>茶の間 — 雑談スペシャリスト</title>
+<style>
+  :root {
+    --paper: #f4efe4; --paper-2: #ebe4d4; --ink: #2b2620; --ink-2: #6f6557; --line: #d8cebb;
+    --ai: #2f4a63; --you: #a8432b; --ok: #4d7a52; --warn: #b07a1e;
+    --branch: #8d7b66; --leaf-a: #e8eee2; --leaf-b: #dbe5d3; --leaf-line: rgba(77, 122, 82, .34); --leaf-vein: rgba(77, 122, 82, .14);
+    --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    --sans: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #1d1a16; --paper-2: #27231d; --ink: #ece4d4; --ink-2: #a39884; --line: #3a342b; --ai: #9dbcd8; --you: #e08b72; --ok: #8fbf93; --warn: #e0b060;
+      --branch: #7c6f5e; --leaf-a: #253026; --leaf-b: #1e2820; --leaf-line: rgba(143, 191, 147, .32); --leaf-vein: rgba(143, 191, 147, .12); }
+  }
+
+  /* 背景の情景(茶室・リビング・バス停)。画面の文字が読める濃さに抑える */
+  :root { --sc-wall: #e9dfca; --sc-dark: #d3c5a6; --sc-light: #f8f2e3; --sc-line: #b9a987; --sc-floor: #d9d2a4; --sc-accent: #8a9a68; --sc-glow: #fff6dc; --sc-sky: #cfdde6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --sc-wall: #24201a; --sc-dark: #191612; --sc-light: #37311f; --sc-line: #4b4334; --sc-floor: #2a2b1e; --sc-accent: #5f6e49; --sc-glow: #4a3f24; --sc-sky: #1c2733; }
+  }
+  main { position: relative; isolation: isolate; }
+  #scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  #scene svg { width: 100%; height: 100%; display: none; }
+  body[data-scene="chashitsu"] #sc-chashitsu, body[data-scene="living"] #sc-living, body[data-scene="busstop"] #sc-busstop { display: block; }
+  body:not([data-scene="none"]) .caption { text-shadow: 0 0 10px var(--paper), 0 0 4px var(--paper); }
+  body:not([data-scene="none"]) #digest, body:not([data-scene="none"]) .branch { background: color-mix(in srgb, var(--paper) 82%, transparent); border-radius: 12px; padding-left: 14px; padding-right: 14px; }
+  body:not([data-scene="none"]) .controls { background: color-mix(in srgb, var(--paper) 80%, transparent); border-radius: 12px; padding: 8px; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--sans); display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+  main { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; padding: 20px 28px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { font-family: var(--serif); font-size: 26px; letter-spacing: .18em; margin: 0; font-weight: 600; }
+  .today { color: var(--ink-2); font-size: 13px; }
+  .chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11.5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink-2); white-space: nowrap; }
+  .chip.ok { color: var(--ok); border-color: currentColor; } .chip.ng { color: var(--warn); border-color: currentColor; }
+
+  .stage { display: grid; place-items: center; align-content: center; gap: 22px; }
+  .orb { --lv: 0; width: 204px; height: 204px; border-radius: 50%; position: relative; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, var(--paper), var(--paper-2)); border: 1px solid var(--line); transition: border-color .3s; }
+  .orb::before, .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0; }
+  .orb .state { font-family: var(--serif); font-size: 20px; letter-spacing: .2em; }
+  .orb .sub { position: absolute; bottom: 48px; font-size: 11.5px; color: var(--ink-2); }
+  .orb[data-s="idle"] { color: var(--ink-2); }
+  .orb[data-s="listening"] { color: var(--you); border-color: var(--you); }
+  .orb[data-s="listening"]::before { opacity: calc(.15 + var(--lv) * .85); transform: scale(calc(1.04 + var(--lv) * .22)); transition: transform .1s, opacity .1s; }
+  .orb[data-s="thinking"] { color: var(--ink-2); }
+  .orb[data-s="thinking"]::before { opacity: .5; border-style: dashed; animation: spin 6s linear infinite; transform: scale(1.06); }
+  .orb[data-s="speaking"] { color: var(--ai); border-color: var(--ai); }
+  .orb[data-s="speaking"]::before { animation: ripple 1.8s ease-out infinite; }
+  .orb[data-s="speaking"]::after { animation: ripple 1.8s ease-out .9s infinite; }
+  .orb[data-s="held"] { color: var(--warn); border-color: var(--warn); }
+  @keyframes ripple { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(1.35); } }
+  @keyframes spin { to { transform: scale(1.06) rotate(360deg); } }
+  @keyframes leaf-sprout { from { opacity: 0; transform: scale(.84) rotate(var(--rot, 0deg)); } to { opacity: 1; transform: scale(1) rotate(var(--rot, 0deg)); } }
+  @keyframes leaf-sway { 0%, 100% { transform: rotate(var(--rot, 0deg)); } 50% { transform: rotate(calc(var(--rot, 0deg) + var(--sway, 1deg))); } }
+  @media (prefers-reduced-motion: reduce) { .orb::before, .orb::after, .leaf { animation: none !important; } }
+
+  .caption { min-height: 4em; max-width: 620px; text-align: center; font-family: var(--serif); font-size: 20px; line-height: 1.7; margin: 0; }
+  .caption .who { display: block; font-family: var(--sans); font-size: 11.5px; letter-spacing: .1em; color: var(--ink-2); }
+  .caption.you { color: var(--you); } .caption.ai { color: var(--ai); } .caption .partial { opacity: .55; }
+
+  .branch { width: min(640px, 100%); margin-top: 2px; }
+  body.listen .branch { display: none; }
+  .branch-head { display: flex; align-items: center; justify-content: space-between; margin: 0 8px 4px; font-size: 11.5px; color: var(--ink-2); letter-spacing: .08em; }
+  .branch-refresh { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; font-size: 11.5px; color: var(--ink-2);
+    border-radius: 99px; border: 1px solid var(--line); background: transparent; transition: color .2s, border-color .2s; }
+  .branch-refresh:hover:not(:disabled) { color: var(--ok); border-color: var(--ok); }
+  .branch-refresh:disabled { opacity: .5; cursor: default; }
+  .branch-canvas { position: relative; min-height: 116px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; row-gap: 26px; column-gap: 16px; padding: 6px 14px 8px 26px; }
+  .twig { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .twig .stem { fill: none; stroke: var(--branch); stroke-linecap: round; stroke-linejoin: round; opacity: .72; }
+  .twig .bud { fill: var(--ok); opacity: .45; }
+  .leaf { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+    padding: 8px 16px 8px 14px; font-family: var(--serif); font-size: 14px; line-height: 1.35; letter-spacing: .04em;
+    color: var(--ink); background: linear-gradient(135deg, var(--leaf-a), var(--leaf-b));
+    border: 1px solid var(--leaf-line); text-align: left; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+    transition: border-color .2s, box-shadow .2s, background .2s, color .2s;
+    animation: leaf-sprout .45s ease-out both, leaf-sway 6.5s ease-in-out 1s infinite; }
+  .leaf::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(var(--vein-ang, -20deg), transparent 48%, var(--leaf-vein) 49.5%, var(--leaf-vein) 50.5%, transparent 52%); }
+  .leaf::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); opacity: .55; flex: none; order: -1; }
+  .leaf span { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .leaf:nth-of-type(1) { justify-self: start; border-radius: 24px 4px 24px 4px; --rot: -1.8deg; --sway: 1.1deg; --vein-ang: -18deg; transform-origin: left bottom; }
+  .leaf:nth-of-type(2) { justify-self: center; border-radius: 24px 4px 24px 4px; --rot: -1.1deg; --sway: -1deg; --vein-ang: -15deg; transform-origin: left bottom; animation-delay: .08s, 1.8s; }
+  .leaf:nth-of-type(3) { justify-self: center; border-radius: 4px 24px 4px 24px; --rot: 1.6deg; --sway: -1.1deg; --vein-ang: 18deg; transform-origin: left top; animation-delay: .15s, 2.5s; }
+  .leaf:nth-of-type(4) { justify-self: end; border-radius: 4px 24px 4px 24px; --rot: 1.2deg; --sway: 1deg; --vein-ang: 16deg; transform-origin: left top; animation-delay: .22s, 3.2s; }
+  .leaf:hover { border-color: var(--ok); color: var(--ok); box-shadow: 0 3px 10px rgba(0, 0, 0, .08); animation-play-state: paused; transform: translateY(-2px) rotate(var(--rot, 0deg)); }
+  .leaf:active { transform: translateY(0) scale(.98) rotate(var(--rot, 0deg)); }
+  .leaf.queued { border-color: var(--warn); color: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 22%, transparent); }
+  .branch-hint { margin: 2px 8px 0; min-height: 1.4em; font-size: 11.5px; color: var(--ink-2); text-align: center; opacity: .85; }
+  @media (max-width: 600px) {
+    .branch-canvas { grid-template-columns: 1fr; row-gap: 10px; padding: 6px 8px 6px 22px; border-left: 1.5px solid color-mix(in srgb, var(--branch) 60%, transparent); margin-left: 10px; }
+    .twig { display: none; }
+    .leaf:nth-of-type(n) { justify-self: start; border-radius: 4px 22px 4px 22px; --rot: 0deg; }
+  }
+
+  .mode { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 2px; }
+  .mode button { border: 0; border-radius: 99px; padding: 5px 14px; font-size: 13px; color: var(--ink-2); }
+  .mode button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+  body.faced .orb { display: none; }
+  #listener { margin: 0; text-align: center; }
+  .face { width: min(100%, 200px); display: block; margin: 0 auto; overflow: visible; }
+  .face .skin { fill: var(--paper-2); stroke: var(--line); stroke-width: 3; }
+  .face .feat { fill: var(--ink); }
+  .face .line { stroke: var(--ink); fill: none; stroke-linecap: round; }
+  @keyframes nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  #fHead.nod { animation: nod 1.4s ease-in-out infinite; }
+  #fEyes { transform-origin: 100px 95px; animation: blink 5s infinite; }
+  #listener.off .face { opacity: .45; } #listener.off #fEyes { animation: none; }
+  #faceState { font-family: var(--serif); letter-spacing: .2em; font-size: 15px; color: var(--you); margin-top: 6px; }
+  #listener.off #faceState { color: var(--ink-2); }
+  /* 話し相手のときの表情: 考え中は目線を上へ、話している間は口を動かす、譲っている間は相手を見る */
+  #fEyes > * { transition: transform .3s; }
+  #listener[data-s="thinking"] #fEyes > * { transform: translate(-5px, -5px); }
+  #fMouth { transform-origin: 100px 158px; }
+  @keyframes talk { from { transform: scaleY(.5); } to { transform: scaleY(1.7); } }
+  #listener[data-s="speaking"] #fMouth { animation: talk .22s ease-in-out infinite alternate; }
+  #listener[data-s="speaking"] #faceState { color: var(--ai); }
+  #listener[data-s="thinking"] #faceState { color: var(--ink-2); }
+  #listener[data-s="held"] #faceState { color: var(--warn); }
+  @media (prefers-reduced-motion: reduce) { #fHead.nod, #fEyes, #fMouth { animation: none !important; } }
+  body.listen .stage { gap: 16px; align-content: start; padding-top: 12px; }
+  body.listen .caption { min-height: 2.6em; font-size: 15px; }
+  #digest { width: min(640px, 100%); border-top: 1px solid var(--line); padding-top: 14px; }
+  .dg-head { display: flex; align-items: baseline; gap: 10px; margin: 6px 0; }
+  .dg-head h2 { font-family: var(--serif); font-size: 15px; letter-spacing: .12em; margin: 0; font-weight: 600; }
+  #dg-time { font-size: 11.5px; color: var(--ink-2); } #dg-refresh { margin-left: auto; padding: 4px 12px; font-size: 12px; }
+  #dg-summary { font-family: var(--serif); font-size: 17px; line-height: 1.8; margin: 0 0 14px; } .dg-empty { color: var(--ink-2); }
+  #dg-topics { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  #dg-topics li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--paper-2); }
+  #dg-topics b { display: block; font-size: 13px; color: var(--ai); margin-bottom: 2px; } #dg-topics span { font-family: var(--serif); font-size: 16px; }
+  .controls { display: flex; gap: 10px; align-items: center; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 10px 16px; }
+  button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); padding: 12px 26px; font-family: var(--serif); letter-spacing: .15em; font-size: 16px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+  #textform { display: flex; gap: 8px; flex: 1; }
+  input, select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; min-width: 0; }
+  #textform input { flex: 1; }
+
+  #credit { margin: 0; padding: 8px 16px; font-size: 11.5px; color: var(--ink-2); border-top: 1px solid var(--line); } #credit a { color: inherit; }
+  aside { border-left: 1px solid var(--line); background: var(--paper-2); display: grid; grid-template-rows: auto auto 1fr auto; height: 100vh; position: sticky; top: 0; }
+  details { border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  details[open] { max-height: 56vh; overflow-y: auto; }
+  summary { cursor: pointer; font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+  .sum-badge { margin-left: auto; font-size: 11px; color: var(--ink-2); }
+  .sum-badge.ok { color: var(--ok); }
+  .grid { display: grid; grid-template-columns: 124px 1fr; gap: 8px 10px; align-items: center; margin-top: 12px; font-size: 13px; }
+  .grid label.check { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+  .hint { grid-column: 1 / -1; font-size: 11.5px; color: var(--ink-2); line-height: 1.6; margin: 0; }
+  .dict-form { display: grid; gap: 7px; margin-top: 10px; font-size: 12.5px; }
+  .dict-form input[type="text"], .dict-form input:not([type]) { padding: 7px 9px; font-size: 12.5px; }
+  .dict-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dict-row label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+  .dict-row button { padding: 6px 12px; font-size: 12.5px; }
+  #dict-list { list-style: none; margin: 10px 0 8px; padding: 0; display: grid; gap: 6px; }
+  .dict-item { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; background: var(--paper); font-size: 12.5px; }
+  .dict-item-head { display: flex; align-items: center; gap: 6px; }
+  .dict-item-head b { font-family: var(--serif); font-size: 13.5px; }
+  .dict-mode { margin-left: auto; padding: 2px 7px; font-size: 10.5px; border-radius: 99px; color: var(--ink-2); }
+  .dict-mode.ctx { color: var(--ok); border-color: var(--ok); }
+  .dict-del { padding: 1px 6px; font-size: 12px; border: 0; color: var(--ink-2); }
+  .dict-del:hover { color: var(--you); }
+  .dict-meta { margin-top: 3px; font-size: 11.5px; color: var(--ink-2); word-break: break-all; }
+  .dict-empty { font-size: 12px; color: var(--ink-2); padding: 4px 0; }
+  .dict-io { display: flex; gap: 6px; margin-top: 8px; }
+  .dict-io button { flex: 1; padding: 6px 8px; font-size: 11.5px; color: var(--ink-2); }
+  .dict-io button:hover { color: var(--ink); border-color: var(--ink-2); }
+  .sel-pop { position: fixed; z-index: 40; max-width: min(290px, calc(100vw - 16px));
+    background: var(--paper); color: var(--ink); border: 1px solid var(--leaf-line); border-radius: 10px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, .16); padding: 4px; }
+  .sel-pop[hidden] { display: none; }
+  .sel-trigger { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 6px 11px;
+    font-size: 12.5px; color: var(--ok); background: transparent; white-space: nowrap; max-width: 270px; overflow: hidden; text-overflow: ellipsis; }
+  .sel-trigger:hover { background: var(--leaf-a); border-radius: 7px; }
+  .sel-form { display: grid; gap: 7px; padding: 6px 8px 8px; width: 256px; font-size: 12.5px; }
+  .sel-form[hidden] { display: none; }
+  .sel-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--ink-2); }
+  .sel-head b { color: var(--you); font-weight: 600; }
+  .sel-form input:not([type="checkbox"]) { padding: 7px 9px; font-size: 12.5px; }
+  .sel-save { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  #log { overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 1.65; }
+  .msg { padding-left: 10px; border-left: 2px solid var(--line); }
+  .msg.you { border-color: var(--you); } .msg.ai { border-color: var(--ai); }
+  .msg.cut::after { content: " ― 遮られた"; color: var(--ink-2); font-size: 11.5px; }
+  .msg.note { color: var(--ink-2); font-size: 12px; border-left-style: dotted; }
+  .msg.err { color: var(--warn); border-color: var(--warn); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 860px) { body { grid-template-columns: 1fr; } aside { height: auto; position: static; border-left: 0; border-top: 1px solid var(--line); } #log { max-height: 50vh; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="scene" aria-hidden="true">
+    <!-- 茶室: 丸窓、床の間の掛け軸(円相)と一輪挿し、障子、畳、釜 -->
+    <svg id="sc-chashitsu" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <rect width="1200" height="800" fill="var(--sc-wall)"/>
+      <rect x="60" y="70" width="270" height="570" fill="var(--sc-dark)"/>
+      <rect x="165" y="120" width="70" height="330" fill="var(--sc-light)" stroke="var(--sc-line)" stroke-width="2"/>
+      <rect x="158" y="112" width="84" height="10" fill="var(--sc-line)"/><rect x="158" y="448" width="84" height="10" fill="var(--sc-line)"/>
+      <circle cx="200" cy="270" r="24" fill="none" stroke="var(--sc-line)" stroke-width="7" stroke-dasharray="130 21" stroke-linecap="round" transform="rotate(-50 200 270)"/>
+      <path d="M262 640v-46q0-12 9-12t9 12v46z" fill="var(--sc-line)"/><path d="M271 584q-4-40 12-66M271 560q10-10 22-8" fill="none" stroke="var(--sc-accent)" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="284" cy="516" r="7" fill="var(--sc-accent)"/>
+      <rect x="330" y="70" width="14" height="570" fill="var(--sc-line)"/>
+      <circle cx="600" cy="330" r="215" fill="var(--sc-glow)" stroke="var(--sc-line)" stroke-width="12"/>
+      <g stroke="var(--sc-line)" stroke-width="2.5" opacity=".7">
+        <path d="M470 160v340M535 126v408M600 116v428M665 126v408M730 160v340"/><path d="M398 260h404M386 330h428M398 400h404"/>
+      </g>
+      <g stroke="var(--sc-line)" stroke-width="3" fill="var(--sc-light)">
+        <rect x="880" y="110" width="250" height="530"/><path d="M963 110v530M1047 110v530M880 216h250M880 322h250M880 428h250M880 534h250" fill="none" stroke-width="2"/>
+      </g>
+      <rect y="640" width="1200" height="160" fill="var(--sc-floor)"/>
+      <g stroke="var(--sc-line)" stroke-width="5" fill="none"><path d="M0 640h1200M0 718h1200M400 640l-70 160M800 640l70 160"/></g>
+      <g transform="translate(985 668)"><ellipse cx="0" cy="52" rx="74" ry="12" fill="var(--sc-dark)"/><path d="M-58 22q0-34 58-34t58 34q0 30-58 30t-58-30z" fill="var(--sc-line)"/><ellipse cx="0" cy="-10" rx="30" ry="7" fill="var(--sc-dark)"/><circle cx="0" cy="-19" r="5" fill="var(--sc-dark)"/></g>
+      <g transform="translate(820 716)"><path d="M-26 0q0 26 26 26t26-26z" fill="var(--sc-line)"/><ellipse cx="0" cy="0" rx="26" ry="6" fill="var(--sc-accent)"/></g>
+    </svg>
+    <!-- リビング: 窓とカーテン、ソファ、フロアランプ、本棚 -->
+    <svg id="sc-living" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <rect width="1200" height="800" fill="var(--sc-wall)"/>
+      <rect x="380" y="90" width="440" height="380" fill="var(--sc-sky)" stroke="var(--sc-line)" stroke-width="10"/>
+      <path d="M600 90v380M380 280h440" stroke="var(--sc-line)" stroke-width="6"/>
+      <circle cx="720" cy="170" r="30" fill="var(--sc-glow)"/>
+      <path d="M350 80h110q-30 200-10 410h-100z" fill="var(--sc-dark)"/><path d="M850 80h-110q30 200 10 410h100z" fill="var(--sc-dark)"/>
+      <rect x="340" y="70" width="520" height="12" fill="var(--sc-line)"/>
+      <g stroke="var(--sc-line)" stroke-width="4" fill="var(--sc-light)"><rect x="950" y="150" width="190" height="490"/><path d="M950 272h190M950 394h190M950 516h190" fill="none"/></g>
+      <g fill="var(--sc-accent)"><rect x="966" y="196" width="18" height="74"/><rect x="990" y="210" width="14" height="60"/><rect x="1010" y="186" width="22" height="84"/><rect x="1070" y="322" width="16" height="70"/><rect x="1092" y="336" width="20" height="56"/><rect x="970" y="450" width="24" height="64"/></g>
+      <g fill="var(--sc-line)"><rect x="1040" y="230" width="60" height="40"/><rect x="968" y="340" width="70" height="52"/><rect x="1020" y="560" width="90" height="78"/></g>
+      <path d="M150 640V250" stroke="var(--sc-line)" stroke-width="8"/><path d="M95 250h110l-25-110h-60z" fill="var(--sc-glow)" stroke="var(--sc-line)" stroke-width="4"/>
+      <ellipse cx="150" cy="330" rx="150" ry="120" fill="var(--sc-glow)" opacity=".35"/><ellipse cx="150" cy="642" rx="46" ry="9" fill="var(--sc-line)"/>
+      <rect y="640" width="1200" height="160" fill="var(--sc-floor)"/><path d="M0 640h1200" stroke="var(--sc-line)" stroke-width="5"/>
+      <ellipse cx="600" cy="735" rx="330" ry="46" fill="var(--sc-dark)" opacity=".6"/>
+      <g fill="var(--sc-dark)" stroke="var(--sc-line)" stroke-width="4"><rect x="330" y="520" width="540" height="140" rx="26"/><rect x="290" y="560" width="70" height="120" rx="22"/><rect x="840" y="560" width="70" height="120" rx="22"/><path d="M360 600h480" fill="none"/></g>
+      <rect x="430" y="545" width="90" height="62" rx="14" fill="var(--sc-accent)"/><rect x="690" y="545" width="90" height="62" rx="14" fill="var(--sc-light)" stroke="var(--sc-line)" stroke-width="3"/>
+    </svg>
+    <!-- バス停: 空と山、屋根つきの待合、ベンチ、丸い標識、街灯 -->
+    <svg id="sc-busstop" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <rect width="1200" height="800" fill="var(--sc-sky)"/>
+      <circle cx="930" cy="170" r="46" fill="var(--sc-glow)"/>
+      <path d="M0 520q160-150 330-60q130-110 290-30q170-120 330-20q130-60 250 10v230H0z" fill="var(--sc-dark)" opacity=".7"/>
+      <path d="M0 560q220-60 420-20q240-70 470-10q170-40 310 0v230H0z" fill="var(--sc-accent)" opacity=".55"/>
+      <rect y="640" width="1200" height="160" fill="var(--sc-floor)"/><path d="M0 640h1200" stroke="var(--sc-line)" stroke-width="5"/>
+      <path d="M0 730h1200" stroke="var(--sc-light)" stroke-width="6" stroke-dasharray="70 50"/>
+      <g stroke="var(--sc-line)" stroke-width="10" fill="none"><path d="M330 640V300M870 640V300"/></g>
+      <path d="M290 300h620l-30-46H320z" fill="var(--sc-dark)" stroke="var(--sc-line)" stroke-width="5"/>
+      <rect x="345" y="330" width="510" height="230" fill="var(--sc-light)" opacity=".5" stroke="var(--sc-line)" stroke-width="4"/>
+      <g fill="var(--sc-dark)" stroke="var(--sc-line)" stroke-width="4"><rect x="400" y="560" width="400" height="22" rx="6"/><path d="M430 582v58M770 582v58" fill="none" stroke-width="8"/></g>
+      <path d="M1010 640V330" stroke="var(--sc-line)" stroke-width="9"/><circle cx="1010" cy="290" r="48" fill="var(--sc-light)" stroke="var(--sc-accent)" stroke-width="10"/>
+      <path d="M982 290h56" stroke="var(--sc-accent)" stroke-width="12"/><rect x="975" y="372" width="70" height="110" fill="var(--sc-light)" stroke="var(--sc-line)" stroke-width="4"/>
+      <path d="M987 396h46M987 416h46M987 436h46M987 456h30" stroke="var(--sc-line)" stroke-width="3"/>
+      <path d="M150 640V210q0-40 50-40" fill="none" stroke="var(--sc-line)" stroke-width="8"/><ellipse cx="212" cy="176" rx="22" ry="10" fill="var(--sc-glow)" stroke="var(--sc-line)" stroke-width="3"/>
+      <ellipse cx="212" cy="260" rx="90" ry="100" fill="var(--sc-glow)" opacity=".25"/>
+    </svg>
+  </div>
+  <header>
+    <h1>茶の間</h1>
+    <div class="mode" role="radiogroup" aria-label="モード">
+      <button id="m-talk" role="radio" aria-checked="true">話し相手</button>
+      <button id="m-listen" role="radio" aria-checked="false">聞き役</button>
+    </div>
+    <span class="today" id="today"></span>
+    <div class="chips">
+      <span class="chip" id="c-asr">聞き取り: 確認中</span>
+      <span class="chip" id="c-tts">声: 確認中</span>
+      <span class="chip" id="c-llm">頭脳: 確認中</span>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="orb" id="orb" data-s="idle" role="status" aria-live="polite">
+      <span class="state" id="state">お休み中</span>
+      <span class="sub" id="sub"></span>
+    </div>
+    <!-- 聞き役の顔: ai-nervous-trainer の「うなずいて聞いてくれる人」と同じ形 -->
+    <figure id="listener" hidden>
+      <svg class="face" viewBox="0 0 200 220" role="img" aria-label="うなずいて聞いてくれる人の顔">
+        <g id="fHead">
+          <ellipse class="skin" cx="100" cy="110" rx="78" ry="98"/>
+          <g id="fEyes"><ellipse class="feat" cx="70" cy="95" rx="8" ry="6"/><ellipse class="feat" cx="130" cy="95" rx="8" ry="6"/></g>
+          <path d="M62 78q8-6 18 0M120 78q10-6 18 0" class="line" stroke-width="4"/>
+          <path d="M100 105l-6 24h12" class="line" stroke-width="3" stroke-linecap="butt"/>
+          <path id="fMouth" d="M80 158q20 14 40 0" class="line" stroke-width="4"/>
+        </g>
+      </svg>
+      <figcaption id="faceState" role="status" aria-live="polite">お休み中</figcaption>
+    </figure>
+    <p class="caption" id="caption"><span class="who">&nbsp;</span>「話しはじめる」を押すと、こちらから声をかけます。</p>
+    <section id="topics-branch" class="branch" aria-label="話題の候補">
+      <div class="branch-head">
+        <span>話題の候補</span>
+        <button id="topics-refresh" class="branch-refresh" type="button" title="別の話題を探す">
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V7M8 8C8 4.8 10.2 3 13.5 3c0 3.3-1.8 5-5.5 5ZM8 9.5C8 6.8 6 5.2 2.8 5.2c0 2.9 1.6 4.3 5.2 4.3Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          別の話題
+        </button>
+      </div>
+      <div class="branch-canvas" id="topics-leaves">
+        <svg class="twig" viewBox="0 0 640 120" preserveAspectRatio="none" aria-hidden="true">
+          <path class="stem" stroke-width="2.4" d="M 10 68 C 110 56, 215 66, 330 58 C 445 50, 545 58, 626 48"/>
+          <path class="stem" stroke-width="1.5" d="M 78 62 C 88 50, 102 42, 118 35"/>
+          <path class="stem" stroke-width="1.4" d="M 212 62 C 228 74, 244 82, 264 88"/>
+          <path class="stem" stroke-width="1.4" d="M 358 56 C 374 44, 392 38, 412 33"/>
+          <path class="stem" stroke-width="1.3" d="M 484 54 C 502 66, 520 76, 540 84"/>
+          <path class="bud" d="M 34 65 C 26 57, 22 50, 31 48 C 38 51, 39 58, 34 65 Z"/>
+          <path class="bud" d="M 304 59 C 299 52, 300 45, 308 46 C 312 51, 310 56, 304 59 Z"/>
+          <path class="bud" d="M 626 48 C 631 41, 637 39, 639 44 C 636 49, 631 50, 626 48 Z"/>
+        </svg>
+      </div>
+      <p class="branch-hint" id="topics-hint"></p>
+    </section>
+    <section id="digest" hidden aria-live="polite">
+      <div class="dg-head"><h2>ここまでの話</h2><span id="dg-time"></span><button id="dg-refresh" type="button">いま更新</button></div>
+      <p id="dg-summary" class="dg-empty">会話を聞き取ると、ここに要約が出ます。声は出しません。</p>
+      <div class="dg-head"><h2>次のネタ</h2></div>
+      <ol id="dg-topics"></ol>
+    </section>
+  </section>
+
+  <div class="controls">
+    <button class="primary" id="toggle">話しはじめる</button>
+    <form id="textform">
+      <input id="text" placeholder="文字で話しかける(マイクなしでも使えます)" autocomplete="off">
+      <button>送る</button>
+    </form>
+  </div>
+</main>
+
+<aside>
+  <details id="settings">
+    <summary>設定</summary>
+    <div class="grid">
+      <label for="f-name">呼び名</label><input id="f-name" placeholder="例: りんさん">
+      <label for="f-gen">世代</label>
+      <select id="f-gen">
+        <option value="">指定しない</option>
+        <option>1940年代</option><option>1950年代</option><option>1960年代</option><option>1970年代</option>
+        <option>1980年代</option><option>1990年代</option><option>2000年代</option>
+      </select>
+      <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
+      <label for="f-asr">聞き取りの方式</label>
+      <select id="f-asr">
+        <option value="auto">自動(sherpa-onnx を優先)</option><option value="sherpa">sherpa-onnx + ReazonSpeech(ブラウザ内)</option><option value="speech">speech.cpp</option>
+      </select>
+      <label for="f-tts">声の方式</label>
+      <select id="f-tts">
+        <option value="auto">自動</option><option value="speech">speech.cpp</option>
+        <option value="zen">ZEN-TTS(ブラウザ内)</option><option value="browser">ブラウザ内蔵</option>
+      </select>
+      <label for="f-voice">声(speech.cpp)</label><input id="f-voice" placeholder="ono_anna">
+      <label for="f-zen">声(ZEN-TTS)</label>
+      <select id="f-zen">
+        <option value="marine">マリン(落ち着いた女性)</option><option value="kikka">キッカ(若い女性)</option>
+        <option value="hashiro">ハシロウ(落ち着いた男性)</option><option value="kai">カイ(低音の男性)</option>
+      </select>
+      <label for="f-model">頭脳</label><select id="f-model"></select>
+      <label class="check"><input type="checkbox" id="f-wait"> AIの話を最後まで聞く(途中で割り込まない)</label>
+      <label class="check"><input type="checkbox" id="f-nudge"> 沈黙が続いたら話題を振る</label>
+      <label for="f-scene">背景</label>
+      <select id="f-scene">
+        <option value="chashitsu">茶室</option><option value="living">リビング</option><option value="busstop">バス停</option><option value="none">なし</option>
+      </select>
+      <label class="check"><input type="checkbox" id="f-humor"> ツッコミを入れる(緩急のある返事)</label>
+      <label class="check"><input type="checkbox" id="f-face"> 話し相手のときも顔を出す</label>
+      <label class="check"><input type="checkbox" id="f-aizuchi"> 話の途中に相づちを打つ(実験的)</label>
+      <p class="hint">聞き役では声を出さず、聞き取った会話の要約と次のネタを画面に出します。話している人の区別はしません。</p>
+      <p class="hint">スピーカーの音をマイクが拾うと、自分の声で話を止めてしまいます。イヤホンの利用をおすすめします。</p>
+    </div>
+  </details>
+  <details id="dict-panel">
+    <summary>よく使う言葉(辞書)<span class="sum-badge" id="laya-badge">Laya: 確認中</span></summary>
+    <form id="dict-form" class="dict-form">
+      <input id="d-word" placeholder="正しい表記(例: 茶の間)" autocomplete="off" required>
+      <input id="d-aliases" placeholder="読み・誤変換(例: ちゃのま、茶野間)" autocomplete="off">
+      <input id="d-note" placeholder="文脈メモ・任意(例: アプリの名前)" autocomplete="off">
+      <div class="dict-row">
+        <label><input type="checkbox" id="d-ctx"> 文脈で判断(Laya)</label>
+        <button type="submit">追加</button>
+      </div>
+    </form>
+    <div class="dict-io">
+      <input id="dict-file" type="file" accept=".csv,.xlsx,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <button type="button" id="dict-import">CSV / XLSX 取込</button>
+      <button type="button" id="dict-export">CSV 書き出し</button>
+    </div>
+    <ul id="dict-list"></ul>
+    <p class="hint">文字起こしの誤変換を直します。会話の記録や字幕の自分の発話から該当部分をマウスで選択しても登録できます。CSV / XLSX は「正しい表記, 読み・誤変換, 文脈メモ, 文脈で判断」の列に対応します。</p>
+  </details>
+  <div id="log" aria-label="会話の記録"></div>
+  <p id="credit" hidden>音声合成：ZEN-TTS(<a href="https://zenryokukikai.com" target="_blank" rel="noopener">https://zenryokukikai.com</a>)</p>
+</aside>
+<div id="sel-pop" class="sel-pop" hidden role="dialog" aria-label="選択した言葉を辞書に登録">
+  <button type="button" id="sel-trigger" class="sel-trigger"></button>
+  <form id="sel-form" class="sel-form" hidden>
+    <div class="sel-head">
+      <span>誤変換: <b id="sel-from"></b></span>
+      <button type="button" id="sel-close" class="dict-del" aria-label="閉じる">×</button>
+    </div>
+    <input id="sel-word" placeholder="正しい表記を入力" autocomplete="off" required>
+    <input id="sel-note" placeholder="文脈メモ・任意" autocomplete="off">
+    <div class="dict-row">
+      <label><input type="checkbox" id="sel-ctx"> 文脈で判断(Laya)</label>
+      <button type="submit" class="sel-save">登録</button>
+    </div>
+  </form>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

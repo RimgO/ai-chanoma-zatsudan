@@ -1,0 +1,16 @@
+{
+  "name": "ai-chanoma-zatsudan",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "茶の間 — 雑談スペシャリスト音声対話アプリ",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "prestart": "node scripts/vendor.mjs --if-missing",
+    "start": "node server.mjs",
+    "vendor:sherpa": "node scripts/vendor-sherpa.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
