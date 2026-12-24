@@ -138,6 +138,8 @@ npm run deploy
 
 - 返事を作る LLM は Gemini API(既定は `gemini-3.7-flash`。変えるときは `functions/index.js` で `GEMINI_MODEL` を設定)。手元では `GEMINI_API_KEY=… npm start` でも試せる。
 - 合言葉(`CHANOMA_PASS`)を設定すると、`/api/*` は合言葉を入れた人だけに応える。最初に合言葉の画面が出る。手元でも `CHANOMA_PASS=… npm start` で同じ動きになる。
+- 合言葉なしで開放する日は `CHANOMA_OPEN_DATES`(日本時間の `YYYY-MM-DD`、カンマ区切り)で決める。`functions/index.js` の既定は `2026-12-25`。その日だけ合言葉の画面が出ず、日付が変わると元に戻る。
+- 費用の暴走を防ぐ回数の上限は `CHANOMA_DAILY_MAX`(全体、既定4000)と `CHANOMA_IP_DAILY_MAX`(同じ接続元、既定300)。LLM を呼ぶ回数を日本時間の1日単位で数え、超えると断りの文を返す。数は関数の1台ごとに持つ目安で、再起動すると0に戻る。確実な上限は Google Cloud の予算アラートで設ける。
 - 聞き取り・声・目線・年代の推定は、手元と同じくブラウザの中で動く。speech.cpp と Laya(辞書の文脈判断)は公開先では使えない。
 - `firebase.json` で全ページに `Cross-Origin-Opener-Policy` と `Cross-Origin-Embedder-Policy` を付けている。
 - Hosting 経由の応答は60秒で打ち切られる。

@@ -11,6 +11,9 @@ export const api = onRequest(
   async (req, res) => {
     process.env.CHANOMA_CLOUD = '1';
     process.env.LLM_PROVIDER ||= 'gemini';
+    process.env.CHANOMA_OPEN_DATES ||= '2026-12-25'; // この日(日本時間)だけ、合言葉なしで誰でも使える。増やすときはカンマ区切り
+    process.env.CHANOMA_DAILY_MAX ||= '4000';        // 1日に LLM を呼ぶ回数の上限(全体)。関数の1台ごとに数える目安
+    process.env.CHANOMA_IP_DAILY_MAX ||= '300';      // 同じ接続元からの上限
     const { handle } = await import('./server.mjs'); // 鍵が環境に入ってから読み込む
     return handle(req, res);
   },
