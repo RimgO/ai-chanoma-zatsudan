@@ -1,4 +1,8 @@
 // 茶の間 — ブラウザ側。常時聞き取り + 割り込み + 逐次合成で全二重のふるまいを作る。
+// 合言葉つきで公開しているとき、/api/* の呼び出しに合言葉を添える(日本語も通るように符号化する)
+const PASS_KEY = 'chanoma-pass', rawFetch = window.fetch.bind(window);
+window.fetch = (u, o = {}) => (typeof u === 'string' && u.startsWith('/api/')
+  ? rawFetch(u, { ...o, headers: { ...(o.headers || {}), 'x-chanoma-pass': encodeURIComponent(localStorage.getItem(PASS_KEY) || '') } }) : rawFetch(u, o));
 const $ = (s) => document.querySelector(s);
 const RATE = 24000; // speech.cpp の realtime が受け付けるサンプルレート
 const GREET = '(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)';
@@ -964,6 +968,7 @@ $('#sel-form').onsubmit = (e) => {
 async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
+    askPass(st);
     S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, demog: !!st.demog, laya: !!st.laya?.ok };
     $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を1秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
@@ -1214,6 +1219,19 @@ function gazePoint(r) {
   }
   dot.classList.toggle('lost', !r?.present);
 }
+// ---------- 合言葉(公開先で CHANOMA_PASS を設定しているとき) ----------
+function askPass(st) {
+  const box = $('#pass'), need = !!st.needPass && !st.passOk;
+  if (!need) { box.hidden = true; return; }
+  if (box.hidden) { box.hidden = false; $('#pass-msg').textContent = localStorage.getItem(PASS_KEY) ? '合言葉が違います。もう一度入れてください。' : ''; $('#pass-input').focus(); }
+}
+$('#pass-form').onsubmit = async (e) => {
+  e.preventDefault();
+  localStorage.setItem(PASS_KEY, $('#pass-input').value.trim()); $('#pass').hidden = true; $('#pass-input').value = '';
+  await refreshStatus(); if (!$('#pass').hidden) return;
+  refreshToday(); refreshTopics();
+};
+
 // ---------- 年代・性別の推定(設定でオンのときだけ) ----------
 // 4秒ごとに1回推定し、直近の結果をまとめて使う。年代は中央値を10歳きざみに、性別は結果がそろったときだけ採る。推定は保存しない。
 const demog = { ages: [], g: [], timer: null, loaded: false, age: '', gender: '' };

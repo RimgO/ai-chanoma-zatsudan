@@ -140,6 +140,10 @@
     .leaf:nth-of-type(n) { justify-self: start; border-radius: 4px 22px 4px 22px; --rot: 0deg; }
   }
 
+  #pass { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 96%, transparent); }
+  #pass[hidden] { display: none; }
+  #pass-form { display: grid; gap: 12px; width: min(360px, 86vw); text-align: center; } #pass-form h2 { font-family: var(--serif); font-size: 22px; margin: 0; } #pass-form p { margin: 0; font-size: 13px; color: var(--ink-2); }
+  #pass-input { font: inherit; font-size: 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-2); color: var(--ink); text-align: center; } #pass-msg { color: var(--warn) !important; min-height: 1.4em; }
   /* 目線の位置合わせ: 画面の9か所に順に出る印を、見ながらマウスでクリックする */
   .cal-row { display: flex; gap: 8px; } .cal-row button { padding: 6px 12px; font-size: 13px; }
   .grid .cal-note { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
@@ -291,6 +295,7 @@
 </style>
 </head>
 <body>
+<div id="pass" hidden><form id="pass-form"><h2>合言葉を入れてください</h2><p>この茶の間は、合言葉を知っている人だけが使えます。</p><input id="pass-input" type="password" autocomplete="off" aria-label="合言葉"><button class="primary">入る</button><p id="pass-msg" role="alert"></p></form></div>
 <div id="cal" hidden><p id="cal-msg"></p><button type="button" id="cal-target" aria-label="この印を見ながらクリック"></button></div>
 <div id="gaze-dot" hidden></div><pre id="gaze-debug" hidden></pre>
 <main>

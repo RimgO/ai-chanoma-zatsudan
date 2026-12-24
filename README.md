@@ -102,6 +102,28 @@ npm start                            # 初回は ZEN-TTS を取得・ビルド�
 - 設定の「目線の位置を画面に表示する」をオンにすると、見ているおおよその位置に印が出て、左下に検出の状態(モデル・カメラ・顔の有無・顔の向き・目の動き)が出る。位置合わせはしていないので、印は目安。
 - 実行ファイルは `npm install` で入り、モデル(約4MB)は `npm start` のときに配布元から `public/vendor/mediapipe/` へ取得する。取得できなかった場合、設定の項目は出ない。
 
+## Firebase に載せる
+
+Hosting(画面と部品)と Cloud Functions(`/api/*`)に載せる。Cloud Functions を使うので、プロジェクトは従量課金の Blaze プランにする。
+
+```sh
+npm install -g firebase-tools           # 初回だけ
+firebase login
+firebase use --add                      # 作ったプロジェクトを選ぶ(.firebaserc ができる)
+firebase functions:secrets:set GEMINI_API_KEY   # Google AI Studio で作った鍵
+firebase functions:secrets:set CHANOMA_PASS     # 合言葉(知っている人だけが使える)
+npm run vendor && npm run vendor:sherpa  # 載せる部品を public/vendor/ にそろえる
+(cd functions && npm install)
+npm run deploy
+```
+
+- 返事を作る LLM は Gemini API(既定は `gemini-3.7-flash`。変えるときは `functions/index.js` で `GEMINI_MODEL` を設定)。手元では `GEMINI_API_KEY=… npm start` でも試せる。
+- 合言葉(`CHANOMA_PASS`)を設定すると、`/api/*` は合言葉を入れた人だけに応える。最初に合言葉の画面が出る。手元でも `CHANOMA_PASS=… npm start` で同じ動きになる。
+- 聞き取り・声・目線・年代の推定は、手元と同じくブラウザの中で動く。speech.cpp と Laya(辞書の文脈判断)は公開先では使えない。
+- `firebase.json` で全ページに `Cross-Origin-Opener-Policy` と `Cross-Origin-Embedder-Policy` を付けている。
+- Hosting 経由の応答は60秒で打ち切られる。
+- 聞き取りのモデルは約170MBあり、初めて開く人ごとにその分の転送が発生する。Hosting の無料枠の転送量は1日あたり約360MBなので、新しい利用者が1日に2人を超えると課金対象になる。
+
 ## デモの収録
 
 `http://127.0.0.1:5173/?demo` を Chrome で開くと「デモを収録する」ボタンが出る。押すと、共有するタブを選ぶ画面が出るので「このタブ」を選ぶ。話し相手の雑談、背景と空模様の切り替え、聞き役の要約までを自動で進め、終わると `chanoma-demo.webm`(画面と音)と `chanoma-demo.json`(場面の開始時刻)が保存される。

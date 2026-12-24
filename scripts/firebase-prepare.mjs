@@ -1,0 +1,20 @@
+// Firebase へ載せる前の準備: server.mjs を functions/ へ写し、Hosting に載せる部品がそろっているか確かめる。
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+fs.copyFileSync(path.join(root, 'server.mjs'), path.join(root, 'functions', 'server.mjs'));
+console.log('[firebase] functions/server.mjs を更新しました');
+const need = [
+  ['聞き取り(sherpa-onnx)', 'public/vendor/sherpa-ja/sherpa-onnx-wasm-main-vad-asr.data', 'npm run vendor:sherpa'],
+  ['声(ZEN-TTS)', 'public/vendor/zen-tts/dist/index.js', 'npm run vendor'],
+  ['目線(MediaPipe)', 'public/vendor/mediapipe/face_landmarker.task', 'npm run vendor'],
+  ['年代の推定(face-api)', 'public/vendor/face-api/model/age_gender_model.bin', 'npm run vendor'],
+];
+let missing = 0;
+for (const [name, file, how] of need) {
+  if (fs.existsSync(path.join(root, file))) continue;
+  missing++; console.warn(`[firebase] ${name} がありません(${file})。先に \`${how}\` を実行してください。無いまま載せると、その機能は公開先で使えません。`);
+}
+if (!missing) console.log('[firebase] 載せる部品はそろっています');

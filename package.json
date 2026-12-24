@@ -8,7 +8,8 @@
     "vendor": "node scripts/vendor.mjs",
     "prestart": "node scripts/vendor.mjs --if-missing",
     "start": "node server.mjs",
-    "vendor:sherpa": "node scripts/vendor-sherpa.mjs"
+    "vendor:sherpa": "node scripts/vendor-sherpa.mjs",
+    "deploy": "node scripts/firebase-prepare.mjs && firebase deploy --only hosting,functions"
   },
   "devDependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",

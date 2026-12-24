@@ -3,6 +3,7 @@
 import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,12 @@ const LAYA_MODEL = process.env.LAYA_MODEL || 'laya-multilingual';
 const LAYA_THRESHOLD = Number(process.env.LAYA_THRESHOLD || 0.65);
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || '';
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.7-flash';
+const GEMINI_URL = (process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+const LLM_PROVIDER = process.env.LLM_PROVIDER || ''; // 'gemini' | 'anthropic' | 'ollama'。空なら、キーのあるものを使う
+const PASS = process.env.CHANOMA_PASS || ''; // 設定すると、/api/* は合言葉を知っている人だけが使える
+const CLOUD = process.env.CHANOMA_CLOUD === '1'; // Firebase などに載せているとき(手元の speech.cpp・Ollama・Laya は探さない)
 const NEWS_RSS = process.env.NEWS_RSS || 'https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja';
 const DEFAULT_PLACE = process.env.PLACE || '東京';
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -26,6 +33,7 @@ const json = (res, code, obj) => {
   res.end(JSON.stringify(obj));
 };
 const readBody = (req) => new Promise((ok, ng) => {
+  if (req.rawBody) return ok(Buffer.from(req.rawBody)); // Cloud Functions では本文が読み取り済みで渡される
   const chunks = [];
   req.on('data', (c) => chunks.push(c)).on('end', () => ok(Buffer.concat(chunks))).on('error', ng);
 });
@@ -210,7 +218,10 @@ async function ollamaModels() {
   } catch { return null; }
 }
 async function llmInfo() {
-  if (ANTHROPIC_KEY) return { provider: 'anthropic', model: ANTHROPIC_MODEL, models: [ANTHROPIC_MODEL] };
+  const want = LLM_PROVIDER || (ANTHROPIC_KEY ? 'anthropic' : GEMINI_KEY ? 'gemini' : 'ollama');
+  if (want === 'gemini') return GEMINI_KEY ? { provider: 'gemini', model: GEMINI_MODEL, models: [GEMINI_MODEL] } : { provider: null, model: null, models: [], hint: 'GEMINI_API_KEY が設定されていません。' };
+  if (CLOUD && want === 'ollama') return { provider: null, model: null, models: [], hint: '返事を作る LLM の鍵(GEMINI_API_KEY など)が設定されていません。' };
+  if (ANTHROPIC_KEY && want === 'anthropic') return { provider: 'anthropic', model: ANTHROPIC_MODEL, models: [ANTHROPIC_MODEL] };
   const models = await ollamaModels();
   if (!models) return { provider: null, model: null, models: [], hint: 'Ollama に接続できません。`ollama serve` を起動するか、ANTHROPIC_API_KEY を設定してください。' };
   if (!models.length) return { provider: 'ollama', model: null, models, hint: 'Ollama にモデルがありません。`ollama pull` で会話用モデルを入れてください。' };
@@ -239,6 +250,26 @@ async function* chatAnthropic(system, messages, signal, maxTokens = 300) {
     let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
     if (ev.type === 'content_block_delta' && ev.delta?.text) yield ev.delta.text;
   }
+}
+// Gemini API(streamGenerateContent、SSE)。役割は user / model、指示文は systemInstruction で渡す
+async function* chatGemini(system, messages, signal, extra = {}) {
+  const body = { systemInstruction: { parts: [{ text: system }] },
+    contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] })),
+    generationConfig: { temperature: 0.8, maxOutputTokens: extra.maxTokens || 300, ...(extra.json ? { responseMimeType: 'application/json' } : {}) } };
+  const r = await fetch(`${GEMINI_URL}/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
+    method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`Gemini API ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  for await (const line of streamLines(r.body)) {
+    if (!line.startsWith('data:')) continue;
+    let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+    for (const part of ev.candidates?.[0]?.content?.parts || []) if (part.text && !part.thought) yield part.text;
+  }
+}
+// どの LLM を使うかをここで振り分ける
+function llmStream(info, model, system, messages, signal, extra = {}) {
+  if (info.provider === 'anthropic') return chatAnthropic(system, messages, signal, extra.maxTokens || 300);
+  if (info.provider === 'gemini') return chatGemini(system, messages, signal, extra);
+  return chatOllama(model, system, messages, signal, extra);
 }
 async function* chatOllama(model, system, messages, signal, extra = {}) {
   // think:false … 考え込む型のモデル(qwen3.5 など)は、放っておくと思考だけで出力枠を使い切り、返事が空になる
@@ -299,7 +330,7 @@ async function handleChat(req, res) {
   try {
     if (!info.provider || !info.model) throw new Error(info.hint || 'LLM が設定されていません');
     const model = info.provider === 'ollama' && info.models.includes(body.model) ? body.model : info.model;
-    const gen = info.provider === 'anthropic' ? chatAnthropic(system, messages, ac.signal) : chatOllama(model, system, messages, ac.signal);
+    const gen = llmStream(info, model, system, messages, ac.signal);
     let got = false;
     for await (const t of gen) { got = true; send({ t }); }
     if (!got) throw new Error('モデルから空の応答が返りました');
@@ -349,8 +380,7 @@ async function handleDigest(req, res) {
   const ac = new AbortController();
   res.on('close', () => ac.abort());
   const model = info.provider === 'ollama' && info.models.includes(body.model) ? body.model : info.model;
-  const gen = info.provider === 'anthropic' ? chatAnthropic(system, messages, ac.signal, 700)
-    : chatOllama(model, system, messages, ac.signal, { maxTokens: 700, json: true });
+  const gen = llmStream(info, model, system, messages, ac.signal, { maxTokens: 700, json: true });
   let text = '';
   for await (const t of gen) text += t;
   let out;
@@ -438,8 +468,7 @@ async function handleTopics(req, res) {
   res.on('close', () => ac.abort());
   const model = info.provider === 'ollama' && info.models.includes(body.model) ? body.model : info.model;
   try {
-    const gen = info.provider === 'anthropic' ? chatAnthropic(system, messages, ac.signal, 180)
-      : chatOllama(model, system, messages, ac.signal, { maxTokens: 180 });
+    const gen = llmStream(info, model, system, messages, ac.signal, { maxTokens: 180 });
     let text = '';
     for await (const t of gen) text += t;
     const topics = parseTopics(text);
@@ -833,18 +862,32 @@ async function handleDictImport(req, res, name) {
 
 // ---------- ルーティング ----------
 const MIME = { '.task': 'application/octet-stream', '.data': 'application/octet-stream', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
-const server = http.createServer(async (req, res) => {
+// 合言葉(CHANOMA_PASS)を設定しているとき、/api/* はヘッダー x-chanoma-pass が一致した人だけに応える
+function passOk(req) {
+  if (!PASS) return true;
+  let given = ''; try { given = decodeURIComponent(String(req.headers['x-chanoma-pass'] || '')); } catch {}
+  const a = Buffer.from(given), b = Buffer.from(PASS);
+  try { return a.length === b.length && crypto.timingSafeEqual(a, b); } catch { return false; }
+}
+export async function handle(req, res) {
   // ブラウザ内の音声エンジン(WASM)がマルチスレッドで動けるよう、ページを cross-origin isolated にする
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname === '/api/status' && CLOUD) { // クラウドでは部品はすべて Hosting に載せてある前提。手元のサービスは探さない
+      const ok = passOk(req);
+      return json(res, 200, { speech: { ok: false }, llm: ok ? await llmInfo() : { provider: null, model: null, models: [], hint: '合言葉を入れてください。' }, laya: { ok: false },
+        zen: true, sherpa: { onlineStream: true }, demog: true, gaze: true, defaultPlace: DEFAULT_PLACE, cloud: true, needPass: !!PASS, passOk: ok });
+    }
+    if (url.pathname.startsWith('/api/') && url.pathname !== '/api/status' && !passOk(req)) return json(res, 401, { error: '合言葉が違います' });
+    if (url.pathname.startsWith('/speech/') && CLOUD) return json(res, 404, { error: 'not available' });
     if (url.pathname === '/api/status') {
       const [speech, llm, laya] = await Promise.all([speechInfo(), llmInfo(), layaInfo()]);
       const zen = fs.existsSync(path.join(PUBLIC, 'vendor', 'zen-tts', 'dist', 'index.js'));
       const sherpaDir = path.join(PUBLIC, 'vendor', 'sherpa-ja');
       const sherpa = fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-wasm-main-vad-asr.js')) && { onlineStream: fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-online-stream.js')) };
-      return json(res, 200, { speech, llm, laya, zen, sherpa, demog: fs.existsSync(path.join(PUBLIC, 'vendor', 'face-api', 'model', 'age_gender_model.bin')), gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE });
+      return json(res, 200, { speech, llm, laya, zen, sherpa, demog: fs.existsSync(path.join(PUBLIC, 'vendor', 'face-api', 'model', 'age_gender_model.bin')), gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE , needPass: !!PASS, passOk: passOk(req) });
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
@@ -861,8 +904,12 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     if (!res.headersSent) json(res, 500, { error: String(e.message || e) }); else res.end();
   }
-});
-server.on('upgrade', proxySpeechWs);
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`茶の間: http://127.0.0.1:${PORT}  (speech.cpp → ${SPEECH.origin} / LLM → ${ANTHROPIC_KEY ? 'Anthropic ' + ANTHROPIC_MODEL : 'Ollama ' + OLLAMA})`);
-});
+}
+// 手元で `node server.mjs` として起動したときだけ待ち受ける(Cloud Functions からは handle だけを使う)
+if (!CLOUD && process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const server = http.createServer(handle);
+  server.on('upgrade', proxySpeechWs);
+  server.listen(PORT, '127.0.0.1', () => {
+    llmInfo().then((i) => console.log(`茶の間: http://127.0.0.1:${PORT}  (speech.cpp → ${SPEECH.origin} / LLM → ${i.provider ? i.provider + ' ' + (i.model || '') : '未設定'}${PASS ? ' / 合言葉あり' : ''})`));
+  });
+}
