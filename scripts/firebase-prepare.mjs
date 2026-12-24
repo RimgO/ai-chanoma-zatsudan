@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 fs.copyFileSync(path.join(root, 'server.mjs'), path.join(root, 'functions', 'server.mjs'));
-console.log('[firebase] functions/server.mjs を更新しました');
+fs.rmSync(path.join(root, 'functions', 'dialects'), { recursive: true, force: true });
+if (fs.existsSync(path.join(root, 'dialects'))) fs.cpSync(path.join(root, 'dialects'), path.join(root, 'functions', 'dialects'), { recursive: true });
+console.log('[firebase] functions/server.mjs と functions/dialects/ を更新しました');
 const need = [
   ['聞き取り(sherpa-onnx)', 'public/vendor/sherpa-ja/sherpa-onnx-wasm-main-vad-asr.data', 'npm run vendor:sherpa'],
   ['声(ZEN-TTS)', 'public/vendor/zen-tts/dist/index.js', 'npm run vendor'],

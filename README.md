@@ -113,6 +113,14 @@ npm start                            # 初回は ZEN-TTS を取得・ビルド�
 - 言葉づかいは LLM が書く。確かな言い回しだけを使い、迷ったら標準語にするよう指示している。小さなモデルほど不自然になりやすい。
 - 声(ZEN-TTS)の抑揚は標準語のまま。方言のアクセントにはならない。
 
+### 言い回しの表
+
+`dialects/` に地域ごとの表(JSON)を置くと、その地域のときだけ LLM への手がかりとして渡す。LLM が文を組み立て、語や言い方は表に沿う。表のない地域は LLM の知識だけで話す。
+
+- 書き方は `dialects/_template.json` を写して使う。`match` は「言葉の地域」や都道府県名に含まれる語、`grammar` は文の形の決まり、`words` は「標準語(辞書の形)→土地の言い方」。語は150個、決まりは20行まで。
+- ファイルを足したり直したりしたら、サーバーを起動し直す(Firebase なら `npm run deploy`)。
+- `dialects/wakayama.json`(和歌山弁)は、[oulcggc/Japanese-Dialects-Translator](https://github.com/oulcggc/Japanese-Dialects-Translator)(Apache License 2.0)の置き換え表から雑談向けの語を選んでまとめたもの。その土地の人による確認はまだ(`reviewed: false`)。
+
 ## Firebase に載せる
 
 Hosting(画面と部品)と Cloud Functions(`/api/*`)に載せる。Cloud Functions を使うので、プロジェクトは従量課金の Blaze プランにする。

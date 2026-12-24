@@ -77,12 +77,41 @@ async function prefOf(place) {
     return pref ? { pref, town: String(d.results.lv01Nm || '').slice(0, 20) } : null;
   });
 }
+// 地域ごとの「言い回しの表」(dialects/*.json)。その土地の人が確かめた語や言い方を書いておくと、該当する地域のときだけ LLM への手がかりとして渡す
+const DIALECT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dialects');
+function loadDialectTables() {
+  const out = [];
+  let files = []; try { files = fs.readdirSync(DIALECT_DIR).filter((f) => f.endsWith('.json') && !f.startsWith('_')); } catch { return out; }
+  for (const f of files) {
+    try {
+      const t = JSON.parse(fs.readFileSync(path.join(DIALECT_DIR, f), 'utf8'));
+      const clean = (x, n) => String(x ?? '').replace(/[\n\r#`]/g, ' ').trim().slice(0, n);
+      const match = (Array.isArray(t.match) ? t.match : []).map((m) => clean(m, 20)).filter(Boolean);
+      if (!match.length) continue;
+      out.push({ file: f, name: clean(t.name, 20) || f, match,
+        grammar: (Array.isArray(t.grammar) ? t.grammar : []).map((g) => clean(g, 160)).filter(Boolean).slice(0, 20),
+        words: (Array.isArray(t.words) ? t.words : []).filter((w) => Array.isArray(w) && w[0] && w[1]).map((w) => [clean(w[0], 20), clean(w[1], 30)]).slice(0, 150) });
+    } catch (e) { console.warn(`[方言] ${f} を読めません: ${e.message}`); }
+  }
+  return out;
+}
+const DIALECT_TABLES = loadDialectTables();
+const dialectTable = (area) => DIALECT_TABLES.find((t) => t.match.some((m) => area.includes(m))) || null;
 // 相手の地域の言葉づかいで話す設定。level: 'light'(少し混ぜる) | 'strong'(しっかり)。area を書けばそれを優先し、空なら天気の場所から求める
 async function dialectLines(profile = {}) {
   const d = profile.dialect || {}; if (d.level !== 'light' && d.level !== 'strong') return [];
   let area = String(d.area || '').replace(/[\n\r#`]/g, ' ').trim().slice(0, 30);
   if (!area) { try { const p = await prefOf(profile.place || DEFAULT_PLACE); if (p) area = p.pref; } catch {} }
   if (!area) return [];
+  const t = dialectTable(area);
+  const table = !t ? [] : ['', `# ${t.name}の言い回し(その土地の表。ここにある言い方は確かなものとして優先して使う)`,
+    ...t.grammar.map((g) => `- ${g}`),
+    ...(t.words.length ? ['- 語(標準語→土地の言い方)。活用は文に合わせる: ' + t.words.map(([a, b]) => `${a}→${b}`).join('、')] : []),
+    '- 表の語を無理に詰めこまない。話の流れで自然に出てくるときだけ使う。'];
+  return [...dialectHead(area, d.level), ...table];
+}
+function dialectHead(area, level) {
+  const d = { level };
   return ['', '# 言葉づかい(方言)',
     `- 相手の地域は「${area}」。その土地の話し言葉(方言)で話す。`,
     d.level === 'light'
@@ -907,6 +936,7 @@ export async function handle(req, res) {
   res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname === '/api/dialects') return json(res, 200, { tables: DIALECT_TABLES.map((t) => ({ name: t.name, match: t.match, words: t.words.length })) });
     if (url.pathname === '/api/status' && CLOUD) { // クラウドでは部品はすべて Hosting に載せてある前提。手元のサービスは探さない
       const ok = passOk(req);
       return json(res, 200, { speech: { ok: false }, llm: ok ? await llmInfo() : { provider: null, model: null, models: [], hint: '合言葉を入れてください。' }, laya: { ok: false },

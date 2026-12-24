@@ -10,3 +10,4 @@ functions/node_modules/
 .firebase/
 .firebaserc
 *-debug.log
+functions/dialects/
