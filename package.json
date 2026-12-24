@@ -10,11 +10,14 @@
     "prestart": "node scripts/vendor.mjs --if-missing",
     "start": "node server.mjs",
     "vendor:sherpa": "node scripts/vendor-sherpa.mjs",
-    "deploy": "node scripts/firebase-prepare.mjs && firebase deploy --only hosting,functions"
+    "deploy": "node scripts/firebase-prepare.mjs && firebase deploy --only hosting,functions",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",
     "@vladmandic/face-api": "^1.7.15",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "typescript": "^7.0.2"
   }
 }
