@@ -31,9 +31,10 @@ const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふう�
 
 const JOIN = (sum, recent) => `(あなたはここまで声を出さずに場の会話を聞いていました。要約: ${sum || 'なし'} / 直近の発言: ${recent || 'なし'} / これを踏まえて、会話に加わる一言を短くかけてください)`;
 const EMO = { 明るく: { happy: 60, neutral: 40 }, 穏やかに: { neutral: 100 }, しんみり: { sad: 50, neutral: 50 }, すまなそうに: { apologetic: 60, neutral: 40 } };
-const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: false, ageEst: false, genderEst: false, gazeHi: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', dialect: '', dialectArea: '', name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
+const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: false, ageEst: false, genderEst: false, gazeHi: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', dialect: false, name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 if (cfg.asr === 'moonshine') cfg.asr = 'auto';
+cfg.dialect = !!cfg.dialect; delete cfg.dialectArea;
 if (cfg.tts === 'moonshine') cfg.tts = 'auto';
 delete cfg.moonArch;
 if (!Array.isArray(cfg.dict)) cfg.dict = [];
@@ -252,7 +253,7 @@ async function startTurn(userText, opt = {}) {
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: turn.abort.signal,
-      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, est: demogEst(), place: placeParam(), dict: cfg.dict, humor: cfg.humor, dialect: { level: cfg.dialect || '', area: cfg.dialectArea || '' } }, mood, model: cfg.model, emotionTag: wantTag }),
+      body: JSON.stringify({ messages: S.history, profile: { name: cfg.name, gen: cfg.gen, est: demogEst(), place: placeParam(), dict: cfg.dict, humor: cfg.humor, dialect: { level: cfg.dialect ? 'light' : '' } }, mood, model: cfg.model, emotionTag: wantTag }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '応答の取得に失敗 ' + r.status);
     let buf = '';
@@ -990,7 +991,7 @@ async function refreshStatus() {
   try {
     const st = await (await fetch('/api/status')).json();
     askPass(st);
-    if (!S.dialectsShown) { S.dialectsShown = true; fetch('/api/dialects').then((r) => r.json()).then((d) => { const n = $('#dialect-note'); if (n && d.tables?.length) n.textContent = '言い回しの表がある地域: ' + d.tables.map((t) => t.name).join('、') + '。ほかの地域は AI の知識だけで話します。'; }).catch(() => { S.dialectsShown = false; }); }
+    if (!S.dialectsShown) { S.dialectsShown = true; fetch('/api/dialects').then((r) => r.json()).then((d) => { const n = $('#dialect-note'); if (n && d.tables?.length) n.textContent += '。言い回しの表がある地域: ' + d.tables.map((t) => t.name).join('、'); }).catch(() => { S.dialectsShown = false; }); }
     S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, demog: !!st.demog, laya: !!st.laya?.ok };
     $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を1秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
@@ -1104,7 +1105,7 @@ $('#textform').onsubmit = async (e) => {
   }
   sendUserText(text);
 };
-for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-gazedbg', 'gazeDebug'], ['#f-lipgate', 'lipGate'], ['#f-gazehi', 'gazeHi'], ['#f-ageest', 'ageEst'], ['#f-genderest', 'genderEst'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-dialect', 'dialect'], ['#f-dialect-area', 'dialectArea'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
+for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx', 'wxScene'], ['#f-gaze', 'gaze'], ['#f-gazedbg', 'gazeDebug'], ['#f-lipgate', 'lipGate'], ['#f-gazehi', 'gazeHi'], ['#f-ageest', 'ageEst'], ['#f-genderest', 'genderEst'], ['#f-geo', 'useGeo'], ['#f-face', 'face'], ['#f-asr', 'asr'], ['#f-tts', 'tts'], ['#f-zen', 'zenVoice'], ['#f-name', 'name'], ['#f-gen', 'gen'], ['#f-place', 'place'], ['#f-dialect', 'dialect'], ['#f-voice', 'voice'], ['#f-model', 'model'], ['#f-wait', 'waitEnd'], ['#f-nudge', 'nudge'], ['#f-aizuchi', 'aizuchi']]) {
   const el = $(id), isCheck = el.type === 'checkbox';
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
