@@ -224,8 +224,16 @@
     height: calc(1.6em * 3 + 44px); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
     font-size: clamp(22px, 2vw, 28px); line-height: 1.6; padding: 8px 26px 14px; border-radius: 16px; }
   body:not([data-scene="none"]) .caption { background: color-mix(in srgb, var(--paper) 80%, transparent); text-shadow: none; }
-  .caption .who { font-size: 13px; }
+  /* 小さかった添え書きを読める大きさにする: AIの状態、話し手の名前、右の欄の見出し */
+  .caption .who { font-size: 18px; letter-spacing: .14em; }
+  #faceState { font-size: 24px; margin-top: 10px; text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper); }
+  .branch-head { font-size: 18px; margin: 0 8px 8px; color: var(--ink); }
+  .dg-head h2 { font-size: 18px; }
+  /* 字幕は下端に付けず、少し浮かせる */
+  .caption, body.listen .caption { margin-bottom: clamp(16px, 4.5vh, 64px); height: calc(1.6em * 3 + 54px); }
+  .branch-canvas { min-height: clamp(228px, 34vh, 340px); } /* 字幕を上げたぶん、背の低い画面では木を詰める */
   @media (max-width: 1180px) {
+    .caption, body.listen .caption { margin-bottom: 0; }
     .stage, body.listen .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; min-height: auto; }
     .orb, #listener { grid-column: 1; }
     .branch, #digest { grid-column: 1; grid-row: 3; justify-self: center; width: min(520px, 100%); max-height: none; }
