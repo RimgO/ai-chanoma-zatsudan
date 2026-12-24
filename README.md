@@ -197,3 +197,7 @@ LAYA_PRELOAD=1 laya-serve
 - `public/mic-worklet.js` — マイク音声を100msごとに切り出す
 
 仕様書は [docs/SPEC.md](docs/SPEC.md) にあります。
+
+---
+
+Created by RinK
