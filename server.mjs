@@ -20,6 +20,7 @@ const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.7-flash';
 const GEMINI_URL = (process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+const GEMINI_THINKING = process.env.GEMINI_THINKING ?? 'low'; // 考える深さ(minimal / low / medium / high)。雑談は速さ優先。空にすると指定しない
 const LLM_PROVIDER = process.env.LLM_PROVIDER || ''; // 'gemini' | 'anthropic' | 'ollama'。空なら、キーのあるものを使う
 const PASS = process.env.CHANOMA_PASS || ''; // 設定すると、/api/* は合言葉を知っている人だけが使える
 const CLOUD = process.env.CHANOMA_CLOUD === '1'; // Firebase などに載せているとき(手元の speech.cpp・Ollama・Laya は探さない)
@@ -115,9 +116,9 @@ function dialectHead(area, level) {
   return ['', '# 言葉づかい(方言)',
     `- 相手の地域は「${area}」。その土地の話し言葉(方言)で話す。`,
     d.level === 'light'
-      ? '- 標準語を基本にして、語尾・相づち・あいさつに、その土地の言い方を少しだけ混ぜる(1つの返事に1〜2か所)。'
+      ? '- 標準語を基本にして、語尾・相づち・あいさつを、その土地の言い方にする。どの返事にも、聞いてすぐその土地と分かる言い方を1〜2か所は必ず入れる(入れ忘れて標準語だけの返事にしない)。'
       : '- 返事の全体を、その土地の年配の人がふだん話すような言葉づかいにする。',
-    '- 確かだと言える言い回しだけを使う。自信のない言い方、テレビ向けの大げさな作り物の方言、からかいに聞こえる言い方はしない。迷ったら標準語にする。',
+    '- よく知られた確かな言い回しを使う。珍しい語や自信のない言い方、テレビ向けの大げさな作り物の方言、からかいに聞こえる言い方はしない。',
     '- その地域の言葉が標準語とほとんど変わらない場合は、無理に方言にしない。',
     '- 意味が伝わることを優先する。相手が標準語で話していても構わない。方言を使っていること自体を話題にしない。'];
 }
@@ -316,10 +317,17 @@ async function* chatAnthropic(system, messages, signal, maxTokens = 300) {
 async function* chatGemini(system, messages, signal, extra = {}) {
   const body = { systemInstruction: { parts: [{ text: system }] },
     contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] })),
-    generationConfig: { temperature: 0.8, maxOutputTokens: extra.maxTokens || 300, ...(extra.json ? { responseMimeType: 'application/json' } : {}) } };
+    // maxOutputTokens には考える分(thinking)も含まれるので、返事の分に余裕を足す。足りないと JSON が途中で切れる
+    generationConfig: { temperature: 0.8, maxOutputTokens: (extra.maxTokens || 300) + 2048, ...(extra.json ? { responseMimeType: 'application/json' } : {}),
+      ...(GEMINI_THINKING && !extra.noThinking ? { thinkingConfig: { thinkingLevel: GEMINI_THINKING } } : {}) } };
   const r = await fetch(`${GEMINI_URL}/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
     method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`Gemini API ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  if (!r.ok) {
+    const msg = (await r.text()).slice(0, 300);
+    // 考える深さの指定を受け付けないモデルでは、指定を外してやり直す
+    if (r.status === 400 && body.generationConfig.thinkingConfig && /think/i.test(msg) && !extra.noThinking) { yield* chatGemini(system, messages, signal, { ...extra, noThinking: true }); return; }
+    throw new Error(`Gemini API ${r.status}: ${msg}`);
+  }
   for await (const line of streamLines(r.body)) {
     if (!line.startsWith('data:')) continue;
     let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
@@ -445,7 +453,11 @@ async function handleDigest(req, res) {
   let text = '';
   for await (const t of gen) text += t;
   let out;
-  try { out = JSON.parse(text.match(/\{[\s\S]*\}/)[0]); } catch { out = { summary: text.trim(), topics: [] }; }
+  try { out = JSON.parse(text.match(/\{[\s\S]*\}/)[0]); } catch {
+    // JSON が途中で切れたとき: 生の JSON を画面に出さないよう、summary の文だけを拾う
+    const m = /"summary"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(text);
+    out = { summary: m ? m[1].replace(/\\n/g, ' ').replace(/\\(.)/g, '$1') : (/^\s*[{[]/.test(text) ? '' : text.trim()), topics: [] };
+  }
   json(res, 200, {
     summary: String(out.summary || '').trim(),
     topics: (Array.isArray(out.topics) ? out.topics : []).slice(0, 3)
