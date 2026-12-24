@@ -119,7 +119,7 @@ npm start                            # 初回は ZEN-TTS を取得・ビルド�
 
 - 書き方は `dialects/_template.json` を写して使う。`match` は都道府県名に含まれる語、`grammar` は文の形の決まり、`words` は「標準語(辞書の形)→土地の言い方」。語は150個、決まりは20行まで。
 - ファイルを足したり直したりしたら、サーバーを起動し直す(Firebase なら `npm run deploy`)。
-- `dialects/wakayama.json`(和歌山弁)は、[oulcggc/Japanese-Dialects-Translator](https://github.com/oulcggc/Japanese-Dialects-Translator)(Apache License 2.0)の置き換え表から雑談向けの語を選んでまとめたもの。その土地の人による確認はまだ(`reviewed: false`)。
+- いまは表を同梱していない(仕組みとひな形だけ)。
 
 ## Firebase に載せる
 
