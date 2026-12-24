@@ -1,0 +1,10 @@
+200 text/event-stream; charset=utf-8 coop=same-origin
+data: {"t":"返事0498f5ed3a67です。"}
+
+data: {"t":"[emotion:happy]二文目もあります。"}
+
+data: {"t":"1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言"}
+
+data: {"done":true}
+
+

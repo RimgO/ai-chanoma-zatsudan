@@ -1,0 +1,2 @@
+200 application/json; charset=utf-8 coop=same-origin
+{"topics":[{"label":"金沢の天気","prompt":"今日の金沢の天気、どんな感じになりそう？"},{"label":"今日のニュース","prompt":"今日のニュースで何か気になる話題ある？"},{"label":"季節の食べもの","prompt":"この時期においしくなる食べものって何かある？"},{"label":"懐かしい番組","prompt":"昔よく見ていたテレビ番組の話でもしようよ"}],"source":"fallback"}

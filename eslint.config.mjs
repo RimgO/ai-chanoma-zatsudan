@@ -11,7 +11,7 @@ const rules = {
 };
 
 export default [
-  { ignores: ['node_modules/**', 'public/vendor/**', 'functions/node_modules/**', 'functions/server.mjs', 'functions/lib/**'] },
+  { ignores: ['node_modules/**', 'public/vendor/**', 'functions/node_modules/**', 'functions/server.mjs', 'functions/lib/**', 'tools/**'] },
   { files: ['server.mjs', 'lib/**/*.mjs', 'scripts/**/*.mjs', 'functions/index.js', 'eslint.config.mjs'], languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node }, rules },
   { files: ['public/**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.audioWorklet } }, rules },
 ];

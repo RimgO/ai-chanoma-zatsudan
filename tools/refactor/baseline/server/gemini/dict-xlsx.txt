@@ -1,0 +1,2 @@
+200 application/json; charset=utf-8 coop=same-origin
+{"entries":[{"word":"茶の間","aliases":["ちゃのま"],"note":"","context":false},{"word":"囲炉裏","aliases":["いろり"],"note":"","context":false}],"skipped":0,"format":"xlsx"}

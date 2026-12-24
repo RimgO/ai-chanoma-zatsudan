@@ -1,0 +1,2 @@
+200 application/json; charset=utf-8 coop=same-origin
+{"text":"今日は茶の間でたかださんとお茶をのんだ","changes":[{"from":"ちゃのま","to":"茶の間","method":"rule"}],"layaUsed":false}

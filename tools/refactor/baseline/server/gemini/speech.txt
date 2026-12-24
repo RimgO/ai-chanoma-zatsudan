@@ -1,0 +1,2 @@
+502 application/json; charset=utf-8 coop=same-origin
+{"error":"speech.cpp に接続できません: fetch failed (stub: offline)"}

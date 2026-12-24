@@ -1,0 +1,4 @@
+{ "outDir": "lib", "ext": ".mjs", "entry": "server.mjs", "entryModule": "@entry", "entryRel": "./lib/",
+  "sections": [[1,"config"],[31,"util"],[58,"today"],[210,"persona"],[275,"llm"],[373,"chat"],[413,"digest"],[468,"topics"],[555,"speech"],[601,"dict"],[752,"dict-import"],[936,"access"],[962,"@entry"]],
+  "move": { "PREFS":"dialect","prefOf":"dialect","DIALECT_DIR":"dialect","loadDialectTables":"dialect","DIALECT_TABLES":"dialect","dialectTable":"dialect","dialectLines":"dialect","dialectHead":"dialect","estLines":"persona","MIME":"@entry" },
+  "headers": {} }

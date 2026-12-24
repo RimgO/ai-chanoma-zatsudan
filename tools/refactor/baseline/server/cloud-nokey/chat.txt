@@ -1,0 +1,4 @@
+200 text/event-stream; charset=utf-8 coop=same-origin
+data: {"error":"返事を作る LLM の鍵(GEMINI_API_KEY など)が設定されていません。"}
+
+

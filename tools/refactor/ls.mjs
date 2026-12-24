@@ -1,0 +1,4 @@
+import fs from 'node:fs'; import * as acorn from 'acorn';
+const code = fs.readFileSync(process.argv[2], 'utf8'); const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+const nm = (n) => { const d = n.type === 'ExportNamedDeclaration' ? n.declaration : n; if (d.type === 'FunctionDeclaration' || d.type === 'ClassDeclaration') return 'fn ' + d.id.name; if (d.type === 'VariableDeclaration') return d.kind + ' ' + d.declarations.map((x) => x.id.name || code.slice(x.id.start, x.id.end).slice(0, 30)).join(','); if (d.type === 'ImportDeclaration') return 'import ' + d.source.value; return d.type.replace('Statement', '') + ' ' + code.slice(d.start, d.start + 50).replace(/\n/g, ' '); };
+let out = []; for (const n of ast.body) out.push(n.loc.start.line + ':' + nm(n)); console.log(out.join(' | '));

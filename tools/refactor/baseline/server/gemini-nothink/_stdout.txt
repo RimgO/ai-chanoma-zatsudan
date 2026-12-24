@@ -1,0 +1,1 @@
+茶の間: http://127.0.0.1:PORT  (speech.cpp → http://127.0.0.1:1 / LLM → gemini gemini-x)

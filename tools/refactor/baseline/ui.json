@@ -1,0 +1,3644 @@
+{
+ "demo-page": {
+  "cfg": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "demo": [
+   false,
+   "faced"
+  ],
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": false,
+   "f-face": true,
+   "f-gaze": false,
+   "f-gazedbg": false,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ]
+  ],
+  "tts": [
+   [
+    "stub://marine"
+   ],
+   []
+  ]
+ },
+ "fresh": {
+  "cfg": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "auto",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "auto",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "auto /auto,sherpa,speech",
+   "f-dialect": false,
+   "f-face": true,
+   "f-gaze": false,
+   "f-gazedbg": false,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: sherpa-onnx ReazonSpeech",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "sherpa-onnx のモデルを読み込み中 20%",
+    "sherpa-onnx のモデルを読み込み中 30%",
+    "sherpa-onnx のモデルを読み込み中 40%",
+    "sherpa-onnx のモデルを読み込み中 50%",
+    "sherpa-onnx のモデルを読み込み中 60%",
+    "sherpa-onnx のモデルを読み込み中 70%"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ]
+  ],
+  "tts": [
+   [
+    "stub://marine"
+   ],
+   []
+  ]
+ },
+ "gaze": {
+  "cfg": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": true,
+   "gazeCal": null,
+   "gazeDebug": true,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": true,
+   "gazeCal": null,
+   "gazeDebug": true,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": false,
+   "f-face": true,
+   "f-gaze": true,
+   "f-gazedbg": true,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "g0": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "目線: 姿が見えません",
+    "口: 見えません",
+    ""
+   ],
+   "dict": "まだ登録がありません",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。"
+   ],
+   "name": "",
+   "notes": [
+    "検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください",
+    "まだ位置合わせをしていません。印はおおよその位置に出ます",
+    "カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません",
+    "天気の場所(または現在地)の土地の言葉を、語尾や相づちに少し混ぜます。声の抑揚は標準語のままです",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "g1": [
+   "聞き取り: なし(文字入力のみ)",
+   "声: ZEN-TTS (marine)",
+   "頭脳: gemini-3.7-flash",
+   "目線: こちらを見ています(あと4秒で話しはじめます)",
+   "口: 止まっています",
+   ""
+  ],
+  "g2-autostart": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事eea0079f4586です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: モデルなし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "目線: こちらを見ています",
+    "口: 止まっています",
+    ""
+   ],
+   "dict": "まだ登録がありません",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "聞いています",
+   "hint": "",
+   "leaves": [
+    "返事b5e44797ccb7",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "こちらを5秒見ていたので、話しはじめます。",
+    "返事eea0079f4586です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "",
+   "notes": [
+    "検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください",
+    "まだ位置合わせをしていません。印はおおよその位置に出ます",
+    "カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません",
+    "天気の場所(または現在地)の土地の言葉を、語尾や相づちに少し混ぜます。声の抑揚は標準語のままです",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "聞いています",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "終わる"
+  },
+  "g3-away": [
+   "聞き取り: モデルなし(文字入力のみ)",
+   "声: ZEN-TTS (marine)",
+   "頭脳: gemini-N.N-flash",
+   "目線: 姿が見えません",
+   "口: 見えません",
+   ""
+  ],
+  "g4-dwell": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事08ed2721a8eaです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: モデルなし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "目線: こちらを見ています",
+    "口: 止まっています",
+    ""
+   ],
+   "dict": "まだ登録がありません",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "聞いています",
+   "hint": "",
+   "leaves": [
+    "返事1258c3b8a413",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "返事eea0079f4586です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒",
+    "目線で話題を選びました: 話題い",
+    "話題いの一言",
+    "返事08ed2721a8eaです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "",
+   "notes": [
+    "検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください",
+    "まだ位置合わせをしていません。印はおおよその位置に出ます",
+    "カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません",
+    "天気の場所(または現在地)の土地の言葉を、語尾や相づちに少し混ぜます。声の抑揚は標準語のままです",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "聞いています",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "終わる"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "目線: 姿が見えません",
+    "口: 見えません",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": null,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)",
+       "role": "user"
+      },
+      {
+       "content": "返事eea0079f4586です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)",
+       "role": "user"
+      },
+      {
+       "content": "返事eea0079f4586です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "話題いの一言",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 6,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)",
+       "role": "user"
+      },
+      {
+       "content": "返事eea0079f4586です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "話題いの一言",
+       "role": "user"
+      },
+      {
+       "content": "返事08ed2721a8eaです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ]
+  ],
+  "tts": [
+   [
+    "stub://marine"
+   ],
+   [
+    "stub://marine:返事eea0079f4586です。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言",
+    "stub://marine:返事08ed2721a8eaです。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言"
+   ]
+  ]
+ },
+ "listen": {
+  "cfg": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": false,
+   "f-face": true,
+   "f-gaze": false,
+   "f-gazedbg": false,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "l0": {
+   "body": "faced listen | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「聞きはじめる」を押すと、声を出さずに会話を聞き取ります。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "聞き役に切り替えました。声は出しません。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "聞きはじめる"
+  },
+  "l1": {
+   "body": "faced listen | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "あなた 準備に三日もかけたんだよ。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "聞き役に切り替えました。声は出しません。",
+    "今日、会議で提案したのに誰も何も言ってくれなくてさ。",
+    "準備に三日もかけたんだよ。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "聞きはじめる"
+  },
+  "l2": {
+   "body": "faced listen | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "あなた 準備に三日もかけたんだよ。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "TIME 更新",
+    "要約8544db1005a8",
+    "題8544db1005a8 二つめ 二つめの一言です。"
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "聞き役に切り替えました。声は出しません。",
+    "今日、会議で提案したのに誰も何も言ってくれなくてさ。",
+    "準備に三日もかけたんだよ。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "聞きはじめる"
+  },
+  "l3": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "TIME 更新",
+    "要約8544db1005a8",
+    "題8544db1005a8二つめ二つめの一言です。"
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "聞き役に切り替えました。声は出しません。",
+    "今日、会議で提案したのに誰も何も言ってくれなくてさ。",
+    "準備に三日もかけたんだよ。",
+    "話し相手に切り替えました。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/digest",
+    {
+     "lines": [
+      "今日、会議で提案したのに誰も何も言ってくれなくてさ。",
+      "準備に三日もかけたんだよ。"
+     ],
+     "model": "",
+     "prevSummary": "",
+     "profile": {
+      "dict": [],
+      "gen": "",
+      "place": ""
+     }
+    }
+   ]
+  ],
+  "tts": [
+   [
+    "stub://marine"
+   ],
+   []
+  ]
+ },
+ "old-cfg": {
+  "cfg": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "auto",
+   "dialect": true,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "たろう",
+   "nudge": true,
+   "place": "",
+   "scene": "busstop",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "auto",
+   "dialect": true,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "たろう",
+   "nudge": true,
+   "place": "",
+   "scene": "busstop",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "auto /auto,sherpa,speech",
+   "f-dialect": true,
+   "f-face": true,
+   "f-gaze": false,
+   "f-gazedbg": false,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "たろう",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "busstop /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"busstop\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: sherpa-onnx ReazonSpeech",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "sherpa-onnx のモデルを読み込み中 40%",
+    "sherpa-onnx のモデルを読み込み中 50%",
+    "sherpa-onnx のモデルを読み込み中 60%",
+    "sherpa-onnx のモデルを読み込み中 70%",
+    "sherpa-onnx のモデルを読み込み中 80%",
+    "sherpa-onnx のモデルを読み込み中 90%"
+   ],
+   "name": "たろう",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "やあ",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 2,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": "light"
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "たろう",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "やあ",
+       "role": "user"
+      },
+      {
+       "content": "返事b7ba3d69ade7です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ]
+  ],
+  "tts": [
+   [
+    "stub://marine"
+   ],
+   [
+    "stub://marine:返事b7ba3d69ade7です。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言"
+   ]
+  ]
+ },
+ "pass": {
+  "cfg": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": false,
+   "f-face": true,
+   "f-gaze": false,
+   "f-gazedbg": false,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"chashitsu\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": false,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "undefined(undefined)",
+   "toggle": "話しはじめる"
+  },
+  "p0": {
+   "body": "faced | {\"scene\":\"chashitsu\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": false,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "undefined(undefined)",
+   "toggle": "話しはじめる"
+  },
+  "p1": {
+   "body": "faced | {\"scene\":\"chashitsu\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": false,
+   "passMsg": "合言葉が違います。もう一度入れてください。",
+   "state": "お休み中",
+   "sub": "",
+   "today": "undefined(undefined)",
+   "toggle": "話しはじめる"
+  },
+  "p2": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "合言葉が違います。もう一度入れてください。",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "p3": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事fb5e7838bbc5です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事f1df0a36c70b",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "やあ",
+    "返事fb5e7838bbc5です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "合言葉が違います。もう一度入れてください。",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "p4": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "やあ",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 2,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "やあ",
+       "role": "user"
+      },
+      {
+       "content": "返事fb5e7838bbc5です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ]
+  ],
+  "tts": [
+   [
+    "stub://marine"
+   ],
+   []
+  ]
+ },
+ "settings": {
+  "cfg": {
+   "ageEst": true,
+   "aizuchi": true,
+   "asr": "speech",
+   "dialect": true,
+   "dict": [
+    {
+     "aliases": [
+      "ちゃのま",
+      "チャノマ"
+     ],
+     "context": false,
+     "note": "部屋",
+     "word": "茶の間"
+    }
+   ],
+   "face": false,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": true,
+   "gazeHi": true,
+   "gen": "2000年代",
+   "genderEst": true,
+   "humor": false,
+   "lipGate": true,
+   "mode": "talk",
+   "model": "gemini-3.7-flash",
+   "name": "はなこ",
+   "nudge": false,
+   "place": "大阪",
+   "scene": "none",
+   "tts": "browser",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": true,
+   "wxScene": false,
+   "zenVoice": "kai"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "dict1": "茶の間 即時置換 × ちゃのま、チャノマ ／ 部屋",
+  "dict2": {
+   "body": " | {\"scene\":\"none\"}",
+   "caption": "茶の間 返事d8e4434d2802です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ブラウザ内蔵で代替",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "茶の間 即時置換 × ちゃのま、チャノマ ／ 部屋",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事e8d9faa5c928",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "口の動きを見るには、「カメラで目線と在席を見る」もオンにしてください。",
+    "推定には、「カメラで目線と在席を見る」もオンにしてください。",
+    "推定には、「カメラで目線と在席を見る」もオンにしてください。",
+    "今日はちゃのまでお茶をのんだ",
+    "返事d8e4434d2802です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "はなこ",
+   "notes": [
+    "検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください",
+    "まだ位置合わせをしていません。印はおおよその位置に出ます",
+    "カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません",
+    "天気の場所(または現在地)の土地の言葉を、語尾や相づちに少し混ぜます。声の抑揚は標準語のままです",
+    "1語・Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 大阪 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": false,
+   "f-face": true,
+   "f-gaze": false,
+   "f-gazedbg": false,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reload": {
+   "body": " | {\"scene\":\"none\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ブラウザ内蔵で代替",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "茶の間 即時置換 × ちゃのま、チャノマ ／ 部屋",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事43db3f1ed8d9",
+    "話題い",
+    "話題う"
+   ],
+   "log": [],
+   "name": "はなこ",
+   "notes": [
+    "検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください",
+    "まだ位置合わせをしていません。印はおおよその位置に出ます",
+    "カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません",
+    "天気の場所(または現在地)の土地の言葉を、語尾や相づちに少し混ぜます。声の抑揚は標準語のままです",
+    "1語・Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 大阪 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reloadForm": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": true,
+   "f-aizuchi": true,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": true,
+   "f-face": false,
+   "f-gaze": false,
+   "f-gazedbg": true,
+   "f-gazehi": true,
+   "f-gen": "2000年代 /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": true,
+   "f-geo": false,
+   "f-humor": false,
+   "f-lipgate": true,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "はなこ",
+   "f-nudge": false,
+   "f-place": "大阪",
+   "f-scene": "none /chashitsu,living,busstop,none",
+   "f-tts": "browser /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": true,
+   "f-wx": false,
+   "f-zen": "kai /marine,kikka,hashiro,kai"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "1940年代",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "1950年代",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "1960年代",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "1970年代",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "1980年代",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "1990年代",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "2000年代",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "gemini-3.7-flash",
+     "profile": {
+      "gen": "2000年代",
+      "place": "大阪"
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": false,
+     "messages": [
+      {
+       "content": "今日はちゃのまでお茶をのんだ",
+       "role": "user"
+      }
+     ],
+     "model": "gemini-3.7-flash",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 14,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": "light"
+      },
+      "dict": [
+       {
+        "aliases": [
+         "ちゃのま",
+         "チャノマ"
+        ],
+        "context": false,
+        "note": "部屋",
+        "word": "茶の間"
+       }
+      ],
+      "gen": "2000年代",
+      "humor": false,
+      "name": "はなこ",
+      "place": "大阪"
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "今日はちゃのまでお茶をのんだ",
+       "role": "user"
+      },
+      {
+       "content": "返事d8e4434d2802です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "gemini-3.7-flash",
+     "profile": {
+      "gen": "2000年代",
+      "place": "大阪"
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "gemini-3.7-flash",
+     "profile": {
+      "gen": "2000年代",
+      "place": "大阪"
+     }
+    }
+   ]
+  ],
+  "s1": {
+   "body": " | {\"scene\":\"chashitsu\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "まだ登録がありません",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "目線の位置を表示するには、「カメラで目線と在席を見る」もオンにしてください。",
+    "口の動きを見るには、「カメラで目線と在席を見る」もオンにしてください。",
+    "推定には、「カメラで目線と在席を見る」もオンにしてください。",
+    "推定には、「カメラで目線と在席を見る」もオンにしてください。"
+   ],
+   "name": "",
+   "notes": [
+    "検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください",
+    "まだ位置合わせをしていません。印はおおよその位置に出ます",
+    "カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません",
+    "天気の場所(または現在地)の土地の言葉を、語尾や相づちに少し混ぜます。声の抑揚は標準語のままです",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "s2": {
+   "body": " | {\"scene\":\"none\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ブラウザ内蔵で代替",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "まだ登録がありません",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事43db3f1ed8d9",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "目線の位置を表示するには、「カメラで目線と在席を見る」もオンにしてください。",
+    "口の動きを見るには、「カメラで目線と在席を見る」もオンにしてください。",
+    "推定には、「カメラで目線と在席を見る」もオンにしてください。",
+    "推定には、「カメラで目線と在席を見る」もオンにしてください。"
+   ],
+   "name": "はなこ",
+   "notes": [
+    "検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください",
+    "まだ位置合わせをしていません。印はおおよその位置に出ます",
+    "カメラの映像から年代を推定し、画面上部に表示します。外れることがあります。推定は保存しません",
+    "天気の場所(または現在地)の土地の言葉を、語尾や相づちに少し混ぜます。声の抑揚は標準語のままです",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 大阪 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "s2cfg": {
+   "ageEst": true,
+   "aizuchi": true,
+   "asr": "speech",
+   "dialect": true,
+   "dict": [],
+   "face": false,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": true,
+   "gazeHi": true,
+   "gen": "2000年代",
+   "genderEst": true,
+   "humor": false,
+   "lipGate": true,
+   "mode": "talk",
+   "model": "gemini-3.7-flash",
+   "name": "はなこ",
+   "nudge": false,
+   "place": "大阪",
+   "scene": "none",
+   "tts": "browser",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": true,
+   "wxScene": false,
+   "zenVoice": "kai"
+  },
+  "sel-f-asr": [
+   {
+    "ageEst": true,
+    "aizuchi": true,
+    "asr": "speech",
+    "dialect": true,
+    "dict": [],
+    "face": false,
+    "gaze": false,
+    "gazeCal": null,
+    "gazeDebug": true,
+    "gazeHi": true,
+    "gen": "2000年代",
+    "genderEst": true,
+    "humor": false,
+    "lipGate": true,
+    "mode": "talk",
+    "model": "",
+    "name": "",
+    "nudge": false,
+    "place": "",
+    "scene": "chashitsu",
+    "tts": "auto",
+    "useGeo": false,
+    "voice": "ono_anna",
+    "waitEnd": true,
+    "wxScene": false,
+    "zenVoice": "marine"
+   },
+   " | {\"scene\":\"chashitsu\"}",
+   [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash"
+   ]
+  ],
+  "sel-f-gen": [
+   {
+    "ageEst": true,
+    "aizuchi": true,
+    "asr": "speech",
+    "dialect": true,
+    "dict": [],
+    "face": false,
+    "gaze": false,
+    "gazeCal": null,
+    "gazeDebug": true,
+    "gazeHi": true,
+    "gen": "2000年代",
+    "genderEst": true,
+    "humor": false,
+    "lipGate": true,
+    "mode": "talk",
+    "model": "",
+    "name": "",
+    "nudge": false,
+    "place": "",
+    "scene": "chashitsu",
+    "tts": "auto",
+    "useGeo": false,
+    "voice": "ono_anna",
+    "waitEnd": true,
+    "wxScene": false,
+    "zenVoice": "marine"
+   },
+   " | {\"scene\":\"chashitsu\"}",
+   [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash"
+   ]
+  ],
+  "sel-f-model": [
+   {
+    "ageEst": true,
+    "aizuchi": true,
+    "asr": "speech",
+    "dialect": true,
+    "dict": [],
+    "face": false,
+    "gaze": false,
+    "gazeCal": null,
+    "gazeDebug": true,
+    "gazeHi": true,
+    "gen": "2000年代",
+    "genderEst": true,
+    "humor": false,
+    "lipGate": true,
+    "mode": "talk",
+    "model": "gemini-3.7-flash",
+    "name": "",
+    "nudge": false,
+    "place": "",
+    "scene": "chashitsu",
+    "tts": "browser",
+    "useGeo": false,
+    "voice": "ono_anna",
+    "waitEnd": true,
+    "wxScene": false,
+    "zenVoice": "kai"
+   },
+   " | {\"scene\":\"chashitsu\"}",
+   [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ブラウザ内蔵で代替",
+    "頭脳: gemini-3.7-flash"
+   ]
+  ],
+  "sel-f-scene": [
+   {
+    "ageEst": true,
+    "aizuchi": true,
+    "asr": "speech",
+    "dialect": true,
+    "dict": [],
+    "face": false,
+    "gaze": false,
+    "gazeCal": null,
+    "gazeDebug": true,
+    "gazeHi": true,
+    "gen": "2000年代",
+    "genderEst": true,
+    "humor": false,
+    "lipGate": true,
+    "mode": "talk",
+    "model": "gemini-3.7-flash",
+    "name": "",
+    "nudge": false,
+    "place": "",
+    "scene": "none",
+    "tts": "browser",
+    "useGeo": false,
+    "voice": "ono_anna",
+    "waitEnd": true,
+    "wxScene": false,
+    "zenVoice": "kai"
+   },
+   " | {\"scene\":\"none\"}",
+   [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ブラウザ内蔵で代替",
+    "頭脳: gemini-3.7-flash"
+   ]
+  ],
+  "sel-f-tts": [
+   {
+    "ageEst": true,
+    "aizuchi": true,
+    "asr": "speech",
+    "dialect": true,
+    "dict": [],
+    "face": false,
+    "gaze": false,
+    "gazeCal": null,
+    "gazeDebug": true,
+    "gazeHi": true,
+    "gen": "2000年代",
+    "genderEst": true,
+    "humor": false,
+    "lipGate": true,
+    "mode": "talk",
+    "model": "",
+    "name": "",
+    "nudge": false,
+    "place": "",
+    "scene": "chashitsu",
+    "tts": "browser",
+    "useGeo": false,
+    "voice": "ono_anna",
+    "waitEnd": true,
+    "wxScene": false,
+    "zenVoice": "marine"
+   },
+   " | {\"scene\":\"chashitsu\"}",
+   [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ブラウザ内蔵で代替",
+    "頭脳: gemini-3.7-flash"
+   ]
+  ],
+  "sel-f-zen": [
+   {
+    "ageEst": true,
+    "aizuchi": true,
+    "asr": "speech",
+    "dialect": true,
+    "dict": [],
+    "face": false,
+    "gaze": false,
+    "gazeCal": null,
+    "gazeDebug": true,
+    "gazeHi": true,
+    "gen": "2000年代",
+    "genderEst": true,
+    "humor": false,
+    "lipGate": true,
+    "mode": "talk",
+    "model": "",
+    "name": "",
+    "nudge": false,
+    "place": "",
+    "scene": "chashitsu",
+    "tts": "browser",
+    "useGeo": false,
+    "voice": "ono_anna",
+    "waitEnd": true,
+    "wxScene": false,
+    "zenVoice": "kai"
+   },
+   " | {\"scene\":\"chashitsu\"}",
+   [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ブラウザ内蔵で代替",
+    "頭脳: gemini-3.7-flash"
+   ]
+  ],
+  "toggled": {
+   "ageEst": true,
+   "aizuchi": true,
+   "asr": "speech",
+   "dialect": true,
+   "dict": [],
+   "face": false,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": true,
+   "gazeHi": true,
+   "gen": "",
+   "genderEst": true,
+   "humor": false,
+   "lipGate": true,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": false,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": true,
+   "wxScene": false,
+   "zenVoice": "marine"
+  },
+  "toggledForm": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": true,
+   "f-aizuchi": true,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": true,
+   "f-face": false,
+   "f-gaze": false,
+   "f-gazedbg": true,
+   "f-gazehi": true,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": true,
+   "f-geo": false,
+   "f-humor": false,
+   "f-lipgate": true,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": false,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": true,
+   "f-wx": false,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "tts": [
+   [],
+   []
+  ],
+  "typ-f-nudge": "checkbox::",
+  "typ-f-wait": "checkbox::"
+ },
+ "talk": {
+  "cfg": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "太郎さん",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "cfg0": {
+   "ageEst": false,
+   "aizuchi": false,
+   "asr": "speech",
+   "dialect": false,
+   "dict": [],
+   "face": true,
+   "gaze": false,
+   "gazeCal": null,
+   "gazeDebug": false,
+   "gazeHi": false,
+   "gen": "",
+   "genderEst": false,
+   "humor": true,
+   "lipGate": false,
+   "mode": "talk",
+   "model": "",
+   "name": "",
+   "nudge": true,
+   "place": "",
+   "scene": "chashitsu",
+   "tts": "auto",
+   "useGeo": false,
+   "voice": "ono_anna",
+   "waitEnd": false,
+   "wxScene": true,
+   "zenVoice": "marine"
+  },
+  "errs": [],
+  "form": {
+   "d-aliases": "",
+   "d-ctx": false,
+   "d-note": "",
+   "d-word": "",
+   "dict-file": null,
+   "f-ageest": false,
+   "f-aizuchi": false,
+   "f-asr": "speech /auto,sherpa,speech",
+   "f-dialect": false,
+   "f-face": true,
+   "f-gaze": false,
+   "f-gazedbg": false,
+   "f-gazehi": false,
+   "f-gen": " /,1940年代,1950年代,1960年代,1970年代,1980年代,1990年代,2000年代",
+   "f-genderest": false,
+   "f-geo": false,
+   "f-humor": true,
+   "f-lipgate": false,
+   "f-model": "gemini-3.7-flash /gemini-3.7-flash",
+   "f-name": "",
+   "f-nudge": true,
+   "f-place": "",
+   "f-scene": "chashitsu /chashitsu,living,busstop,none",
+   "f-tts": "auto /auto,speech,zen,browser",
+   "f-voice": "ono_anna",
+   "f-wait": false,
+   "f-wx": true,
+   "f-zen": "marine /marine,kikka,hashiro,kai"
+  },
+  "leaf": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事7eb3efbb0e70",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "タクシーを呼んでください",
+    "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒",
+    "話題あの一言",
+    "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "太郎さん",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "load": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "「話しはじめる」を押すと、こちらから声をかけます。",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事07ef353d8ced",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "ZEN-TTS の声(marine)を読み込んでいます。初回は40MBほど受け取ります。",
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "off": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事3655482db6c1です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事f53ef6714554",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "返事が出るまで 0.0秒",
+    "話題あの一言",
+    "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒",
+    "返事3655482db6c1です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "太郎さん",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "on": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事3655482db6c1です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: モデルなし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "聞いています",
+   "hint": "",
+   "leaves": [
+    "返事f53ef6714554",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "返事が出るまで 0.0秒",
+    "話題あの一言",
+    "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒",
+    "返事3655482db6c1です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "太郎さん",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "聞いています",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "終わる"
+  },
+  "refresh": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事04004208c40d",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "タクシーを呼んでください",
+    "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒",
+    "話題あの一言",
+    "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "太郎さん",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "reqs": [
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 5,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 19,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "太郎さん",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "タクシーを呼んでください",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 12,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "太郎さん",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "タクシーを呼んでください",
+       "role": "user"
+      },
+      {
+       "content": "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "タクシーを呼んでください",
+       "role": "user"
+      },
+      {
+       "content": "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "話題あの一言",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": 6,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "太郎さん",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "タクシーを呼んでください",
+       "role": "user"
+      },
+      {
+       "content": "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "話題あの一言",
+       "role": "user"
+      },
+      {
+       "content": "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [
+      "返事7eb3efbb0e70",
+      "話題い",
+      "話題う"
+     ],
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "タクシーを呼んでください",
+       "role": "user"
+      },
+      {
+       "content": "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "話題あの一言",
+       "role": "user"
+      },
+      {
+       "content": "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/chat",
+    {
+     "emotionTag": true,
+     "messages": [
+      {
+       "content": "こんばんは",
+       "role": "user"
+      },
+      {
+       "content": "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "タクシーを呼んでください",
+       "role": "user"
+      },
+      {
+       "content": "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "話題あの一言",
+       "role": "user"
+      },
+      {
+       "content": "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)",
+       "role": "user"
+      }
+     ],
+     "model": "",
+     "mood": {
+      "interrupts": 0,
+      "justInterrupted": false,
+      "lastChars": null,
+      "latencySec": null,
+      "silent": false
+     },
+     "profile": {
+      "dialect": {
+       "level": ""
+      },
+      "dict": [],
+      "gen": "",
+      "humor": true,
+      "name": "太郎さん",
+      "place": ""
+     }
+    }
+   ],
+   [
+    "/api/topics",
+    {
+     "exclude": [],
+     "messages": [
+      {
+       "content": "私のことは、太郎さんと呼んでください。",
+       "role": "user"
+      },
+      {
+       "content": "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "タクシーを呼んでください",
+       "role": "user"
+      },
+      {
+       "content": "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "話題あの一言",
+       "role": "user"
+      },
+      {
+       "content": "返事52ea4310f866です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      },
+      {
+       "content": "(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)",
+       "role": "user"
+      },
+      {
+       "content": "返事3655482db6c1です。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言\n2. 話題い | 話題いの一言\n3. 話題う | 一言",
+       "role": "assistant"
+      }
+     ],
+     "model": "",
+     "profile": {
+      "gen": "",
+      "place": ""
+     }
+    }
+   ]
+  ],
+  "t1": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事d7c077d4fb1f",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "モデルを先に読み込んでいます…",
+    "ZEN-TTS の準備ができました(stub)",
+    "モデルの読み込みが済みました。",
+    "こんばんは",
+    "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "t2": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事2b64ec3827d4",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "返事f3b33436ac0bです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒",
+    "私のことは、太郎さんと呼んでください。",
+    "呼び名を「太郎さん」と覚えました(設定でいつでも変えられます)。",
+    "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "太郎さん",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "t3": {
+   "body": "faced | {\"scene\":\"chashitsu\",\"wx\":\"snow\",\"sky\":\"gray\",\"phase\":\"day\"}",
+   "caption": "茶の間 返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+   "chips": [
+    "聞き取り: なし(文字入力のみ)",
+    "声: ZEN-TTS (marine)",
+    "頭脳: gemini-3.7-flash",
+    "",
+    "",
+    ""
+   ],
+   "dict": "",
+   "digest": [
+    "",
+    "会話を聞き取ると、ここに要約が出ます。声は出しません。",
+    ""
+   ],
+   "face": "お休み中",
+   "hint": "",
+   "leaves": [
+    "返事bc2a3ddfa246",
+    "話題い",
+    "話題う"
+   ],
+   "log": [
+    "呼び名を「太郎さん」と覚えました(設定でいつでも変えられます)。",
+    "返事65717ada51ffです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒",
+    "タクシーを呼んでください",
+    "返事0de6a9fbeecdです。[emotion:happy]二文目もあります。1. 話題あ | 話題あの一言 2. 話題い | 話題いの一言 3. 話題う | 一言",
+    "返事が出るまで 0.0秒"
+   ],
+   "name": "太郎さん",
+   "notes": [
+    "",
+    "",
+    "",
+    "",
+    "Laya未起動",
+    "音声合成：ZEN-TTS(https://zenryokukikai.com)",
+    "Created by RinK"
+   ],
+   "passHidden": true,
+   "passMsg": "",
+   "state": "お休み中",
+   "sub": "",
+   "today": "2026年12月25日金曜日(令和8年) ・ 東京 雪 5℃",
+   "toggle": "話しはじめる"
+  },
+  "tts": [
+   [
+    "stub://marine"
+   ],
+   [
+    "stub://marine:返事f3b33436ac0bです。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言",
+    "stub://marine:返事65717ada51ffです。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言",
+    "stub://marine:返事0de6a9fbeecdです。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言",
+    "stub://marine:返事52ea4310f866です。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言",
+    "stub://marine:返事3655482db6c1です。",
+    "stub://marine:emotion:happy二文目もあります。",
+    "stub://marine:1. 話題あ | 話題あの一言",
+    "stub://marine:2. 話題い | 話題いの一言",
+    "stub://marine:3. 話題う | 一言"
+   ]
+  ]
+ }
+}

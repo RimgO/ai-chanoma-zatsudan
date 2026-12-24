@@ -1,0 +1,8 @@
+200 text/event-stream; charset=utf-8 coop=same-origin
+data: {"t":"返事98051e1155e0です。"}
+
+data: {"t":"二文目。"}
+
+data: {"done":true}
+
+

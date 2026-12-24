@@ -1,0 +1,2 @@
+200 text/html; charset=utf-8 coop=same-origin
+(html) title=茶の間 — 雑談スペシャリスト

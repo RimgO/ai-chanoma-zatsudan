@@ -1,0 +1,2 @@
+429 application/json; charset=utf-8 coop=same-origin
+{"error":"本日は利用が集中しているため、ここまでとさせてください。また明日どうぞ。"}

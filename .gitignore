@@ -12,3 +12,4 @@ functions/node_modules/
 *-debug.log
 functions/dialects/
 functions/lib/
+tools/refactor/node_modules/

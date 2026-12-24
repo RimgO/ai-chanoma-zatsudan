@@ -1,0 +1,2 @@
+200 application/json; charset=utf-8 coop=same-origin
+{"topics":[{"label":"返事07ef353d8ced","prompt":"話題あの一言"},{"label":"話題い","prompt":"話題いの一言"},{"label":"話題う","prompt":"一言"}],"source":"llm"}

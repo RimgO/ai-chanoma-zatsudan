@@ -1,0 +1,2 @@
+200 application/json; charset=utf-8 coop=same-origin
+{"date":"2026年12月25日金曜日","wareki":"令和8年","time":"10:00","weather":{"place":"現在地","now":{"sky":"雪","temp":5,"kind":"snow","wind":3.2,"cloud":100,"precip":0.4,"isDay":true,"phase":"day"},"sun":{"rise":[1798149600,1798236000],"set":[1798185600,1798272000]},"today":{"sky":"雪","max":6,"min":0,"rain":80},"tomorrow":{"sky":"くもり","max":9,"min":1,"rain":20}},"news":["見出しその一 - 新聞A","見出しその二 - 新聞B","見出しその三 - 新聞C"]}

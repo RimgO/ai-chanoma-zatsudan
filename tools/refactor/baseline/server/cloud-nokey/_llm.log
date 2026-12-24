@@ -1,0 +1,8 @@
+{"wx":"https://geocoding-api.open-meteo.com/v1/search?name=%E6%9D%B1%E4%BA%AC&language=ja&count=5&countryCode=JP"}
+{"wx":"https://geocoding-api.open-meteo.com/v1/search?name=%E6%9D%B1%E4%BA%AC%E5%B8%82&language=ja&count=5&countryCode=JP"}
+{"wx":"https://geocoding-api.open-meteo.com/v1/search?name=%E6%9D%B1%E4%BA%AC%E9%83%BD&language=ja&count=5&countryCode=JP"}
+{"wx":"https://geocoding-api.open-meteo.com/v1/search?name=%E6%9D%B1%E4%BA%AC%E5%BA%9C&language=ja&count=5&countryCode=JP"}
+{"wx":"https://geocoding-api.open-meteo.com/v1/search?name=%E6%9D%B1%E4%BA%AC%E7%9C%8C&language=ja&count=5&countryCode=JP"}
+{"wx":"https://geocoding-api.open-meteo.com/v1/search?name=%E6%9D%B1%E4%BA%AC%E5%8C%BA&language=ja&count=5&countryCode=JP"}
+{"gsi":"https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E6%9D%B1%E4%BA%AC"}
+{"wx":"https://api.open-meteo.com/v1/forecast?latitude=35.7&longitude=139.7&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,precipitation,is_day&wind_speed_unit=ms&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=2"}

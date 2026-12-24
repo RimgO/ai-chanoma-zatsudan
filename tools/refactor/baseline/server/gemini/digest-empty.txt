@@ -1,0 +1,2 @@
+400 application/json; charset=utf-8 coop=same-origin
+{"error":"まだ何も聞き取れていません"}

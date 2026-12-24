@@ -1,0 +1,2 @@
+200 application/json; charset=utf-8 coop=same-origin
+{"summary":"要約6a208aae298f","topics":[{"title":"題6a208aae298f","hook":""},{"title":"二つめ","hook":"二つめの一言です。"}]}
