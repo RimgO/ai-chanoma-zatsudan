@@ -63,6 +63,35 @@ async function geocodeOpenMeteo(q) {
   const d = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&language=ja&count=5&countryCode=JP`);
   return d.results || [];
 }
+// 方言の地域を決めるために、場所から都道府県を求める(国土地理院の逆ジオコーダ。市区町村コードの上2桁が都道府県)
+const PREFS = ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県', '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県', '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
+async function prefOf(place) {
+  const q = String(place || '').trim(); if (!q) return null;
+  const direct = PREFS.find((n) => q.startsWith(n) || q === n.replace(/[都府県]$/, ''));
+  if (direct) return { pref: direct, town: '' };
+  return cached('pref:' + q, 24 * 3600e3, async () => {
+    const m = GEO.exec(q); let lat, lon;
+    if (m) { lat = +m[1]; lon = +m[2]; } else { const g = await geocode(q); if (!g) return null; lat = g.lat; lon = g.lon; }
+    const d = await getJSON(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lon}`);
+    const code = String(d?.results?.muniCd || ''); const pref = PREFS[parseInt(code.slice(0, code.length - 3), 10) - 1];
+    return pref ? { pref, town: String(d.results.lv01Nm || '').slice(0, 20) } : null;
+  });
+}
+// 相手の地域の言葉づかいで話す設定。level: 'light'(少し混ぜる) | 'strong'(しっかり)。area を書けばそれを優先し、空なら天気の場所から求める
+async function dialectLines(profile = {}) {
+  const d = profile.dialect || {}; if (d.level !== 'light' && d.level !== 'strong') return [];
+  let area = String(d.area || '').replace(/[\n\r#`]/g, ' ').trim().slice(0, 30);
+  if (!area) { try { const p = await prefOf(profile.place || DEFAULT_PLACE); if (p) area = p.pref; } catch {} }
+  if (!area) return [];
+  return ['', '# 言葉づかい(方言)',
+    `- 相手の地域は「${area}」。その土地の話し言葉(方言)で話す。`,
+    d.level === 'light'
+      ? '- 標準語を基本にして、語尾・相づち・あいさつに、その土地の言い方を少しだけ混ぜる(1つの返事に1〜2か所)。'
+      : '- 返事の全体を、その土地の年配の人がふだん話すような言葉づかいにする。',
+    '- 確かだと言える言い回しだけを使う。自信のない言い方、テレビ向けの大げさな作り物の方言、からかいに聞こえる言い方はしない。迷ったら標準語にする。',
+    '- その地域の言葉が標準語とほとんど変わらない場合は、無理に方言にしない。',
+    '- 意味が伝わることを優先する。相手が標準語で話していても構わない。方言を使っていること自体を話題にしない。'];
+}
 async function geocode(place) {
   const q = String(place || '').trim();
   return cached('geo:' + q, 24 * 3600e3, async () => {
@@ -323,7 +352,7 @@ async function handleChat(req, res) {
   if (!messages.length) return json(res, 400, { error: 'messages が空です' });
 
   const ctx = await context(body.profile?.place);
-  const system = systemPrompt(ctx, body.profile, body.mood, !!body.emotionTag, memo);
+  const system = systemPrompt(ctx, body.profile, body.mood, !!body.emotionTag, memo) + (await dialectLines(body.profile)).join('\n');
   const info = await llmInfo();
   const ac = new AbortController();
   res.on('close', () => ac.abort());

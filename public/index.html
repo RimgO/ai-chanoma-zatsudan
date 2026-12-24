@@ -463,6 +463,13 @@
         <option>1980年代</option><option>1990年代</option><option>2000年代</option>
       </select>
       <label for="f-place">天気の場所</label><input id="f-place" placeholder="東京">
+      <label for="f-dialect">土地の言葉</label>
+      <select id="f-dialect">
+        <option value="">使わない(標準語)</option>
+        <option value="light">少し混ぜる(語尾や相づち)</option>
+        <option value="strong">しっかり使う</option>
+      </select>
+      <label for="f-dialect-area">言葉の地域</label><input id="f-dialect-area" placeholder="空欄なら天気の場所から(例: 博多、津軽、関西)">
       <label class="check" id="geo-row" hidden><input type="checkbox" id="f-geo"><span>現在地の天気を使う</span><small>位置は約1km単位に丸め、天気の取得だけに使います</small></label>
       <label class="check"><input type="checkbox" id="f-wx"><span>天気と時間帯を背景に映す</span></label>
       <label class="check" id="gaze-row"><input type="checkbox" id="f-gaze"><span>カメラで目線と在席を見る</span><small id="gaze-note">映像は端末の中だけで処理し、保存も送信もしません。10秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を1秒見つめると、その話題を選びます</small></label>
