@@ -1547,7 +1547,7 @@ async function runDemo() {
     if (!S.caps.zen) throw new Error('ZEN-TTS が用意されていません(npm start で取得されます)');
     btn.disabled = true; btn.textContent = '準備中…';
     Object.assign(cfg, { mode: 'talk', scene: 'chashitsu', tts: 'zen', face: true, wxScene: true, nudge: false, waitEnd: false, aizuchi: false,
-      gaze: true, gazeDebug: false, gazeCal: null, lipGate: false, ageEst: !!script.gaze?.age, genderEst: false });
+      gaze: true, gazeDebug: false, gazeCal: null, lipGate: false, ageEst: !!script.gaze?.age, genderEst: false, dialect: false });
     stopGaze();
     document.body.dataset.scene = cfg.scene; setMode('talk'); S.demo = true; S.history = []; cfg.name = ''; // 呼び名は、デモの中で名乗って覚えてもらう
     player ??= new Player(); await player.ctx.resume();
@@ -1579,8 +1579,11 @@ async function runDemo() {
     await startGaze();
     if (!await waitFor(() => S.on, 16000)) { mark('fallback', 'auto-start'); await start(); }
     mark('auto-start', ''); await turnDone();
-    const talk = [...script.talk];
-    if (talk.length) await demoTalk(mark, me, talk.shift());
+    // 台本の {あいさつ} は、収録する時刻に合わせる
+    const hr = new Date().getHours(), hello = hr >= 5 && hr < 10 ? 'おはようございます' : hr < 17 ? 'こんにちは' : 'こんばんは';
+    const fill = (t) => String(t).replaceAll('{あいさつ}', hello);
+    // 名乗って呼び名を覚えてもらい、そのまま雑談する
+    for (const line of script.talk || []) await demoTalk(mark, me, fill(line));
 
     // 2) 話題の葉を見つめて選ぶ
     // 話題の候補は LLM が作るので、遅い機械では出るまで時間がかかる。出そろうのを待ってから選ぶ
@@ -1594,7 +1597,7 @@ async function runDemo() {
       if (await waitFor(() => S.turn || S.history.length > n, 9000)) { mark('picked', ''); sim.tx = 0.5; sim.ty = 0.42; await waitFor(() => !S.turn && !out.busy() && !S.pending.length, 120000); await sleep(900); }
       else { mark('fallback', 'pick'); sim.tx = 0.5; sim.ty = 0.42; }
     }
-    for (const line of talk) await demoTalk(mark, me, line);
+    for (const line of script.afterPick || []) await demoTalk(mark, me, fill(line));
 
     // 3) 席を外すと聞き役になり、戻ってこちらを見ると話し相手に戻る
     interrupt(); mark('away', ''); sim.present = false;
@@ -1602,7 +1605,15 @@ async function runDemo() {
     sim.present = true; sim.looking = true; mark('back', '');
     if (await waitFor(() => cfg.mode === 'talk', 16000)) { mark('auto-talk', ''); await turnDone(); } else { mark('fallback', 'back'); setMode('talk'); }
 
-    // 2) 背景: 情景と空模様を切り替えて見せる(ここだけ天気を仮の値にする)
+    // 4) 現在地の方言に合わせる: 場所を台本の土地にして、設定を入れた状態で1往復する
+    if (script.dialect?.place && script.dialect?.line) {
+      interrupt(); Object.assign(cfg, { useGeo: false, place: script.dialect.place, dialect: true });
+      mark('dialect', script.dialect.place); await refreshToday().catch(() => {}); await sleep(1200);
+      await demoTalk(mark, me, fill(script.dialect.line));
+      cfg.dialect = false;
+    }
+
+    // 5) 背景: 情景と空模様を切り替えて見せる(ここだけ天気を仮の値にする)
     interrupt();
     for (const [scene, kind, phase, wind] of [['living', 'rain', 'day', 5], ['busstop', 'snow', 'night', 2], ['chashitsu', 'clear', 'dusk', 1], ['busstop', 'storm', 'night', 9]]) {
       mark('wx', scene + ' ' + kind + ' ' + phase);
@@ -1610,7 +1621,7 @@ async function runDemo() {
     }
     S.demoWx = null; document.body.dataset.scene = 'living'; drawWeather(S.wxNow);
 
-    // 3) 聞き役: 二人の会話を声を出さずに聞き、要約と次のネタを出す
+    // 6) 聞き役: つぶやきを声を出さずに聞き、要約と次のネタを出す
     mark('scene', 'listen');
     setMode('listen'); S.heard = []; S.digested = 0; S.summary = ''; await sleep(1500);
     for (const line of script.listen) {
