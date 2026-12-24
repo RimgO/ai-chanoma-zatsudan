@@ -1560,7 +1560,10 @@ async function runDemo() {
     if (talk.length) await demoTalk(mark, me, talk.shift());
 
     // 2) 話題の葉を見つめて選ぶ
-    const leaf = $('#topics-leaves').querySelectorAll('.leaf')[script.gaze?.pickLeaf ?? 0];
+    // 話題の候補は LLM が作るので、遅い機械では出るまで時間がかかる。出そろうのを待ってから選ぶ
+    const leaves = () => $('#topics-leaves').querySelectorAll('.leaf');
+    if (!await waitFor(() => leaves().length > 0, 90000)) mark('fallback', 'no-topics');
+    const leaf = leaves()[script.gaze?.pickLeaf ?? 0] || leaves()[0];
     if (leaf) {
       const b = leaf.getBoundingClientRect(), n = S.history.length;
       mark('gaze-pick', leaf.textContent.trim());
