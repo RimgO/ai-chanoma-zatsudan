@@ -1,0 +1,145 @@
+{
+ "outDir": "public/js",
+ "ext": ".js",
+ "entry": "public/app.js",
+ "entryModule": "@entry",
+ "entryRel": "./js/",
+ "sections": [
+  [
+   1,
+   "core"
+  ],
+  [
+   51,
+   "view"
+  ],
+  [
+   91,
+   "audio"
+  ],
+  [
+   128,
+   "voice"
+  ],
+  [
+   205,
+   "turn"
+  ],
+  [
+   332,
+   "asr-events"
+  ],
+  [
+   394,
+   "mic"
+  ],
+  [
+   431,
+   "asr-speech"
+  ],
+  [
+   460,
+   "asr-sherpa"
+  ],
+  [
+   580,
+   "asr-speech"
+  ],
+  [
+   622,
+   "listen"
+  ],
+  [
+   680,
+   "topics"
+  ],
+  [
+   751,
+   "dict"
+  ],
+  [
+   904,
+   "dict-select"
+  ],
+  [
+   989,
+   "session"
+  ],
+  [
+   1108,
+   "settings"
+  ],
+  [
+   1132,
+   "gaze"
+  ],
+  [
+   1245,
+   "pass"
+  ],
+  [
+   1258,
+   "demog"
+  ],
+  [
+   1300,
+   "gaze-point"
+  ],
+  [
+   1310,
+   "calibrate"
+  ],
+  [
+   1395,
+   "gaze"
+  ],
+  [
+   1506,
+   "demo"
+  ],
+  [
+   1652,
+   "@entry"
+  ]
+ ],
+ "move": {
+  "GREET": "prompts",
+  "BACK": "prompts",
+  "NAME_RES": "name",
+  "learnName": "name",
+  "NUDGE": "prompts",
+  "AIZUCHI": "aizuchi",
+  "JOIN": "prompts",
+  "EMO": "voice",
+  "log": "core",
+  "note": "core",
+  "err": "core",
+  "waitSpeech": "core",
+  "placeParam": "weather",
+  "locate": "weather",
+  "SKY": "weather",
+  "SVGNS": "weather",
+  "drawWeather": "weather",
+  "refreshToday": "weather",
+  "refreshStatus": "status",
+  "warmLlm": "status",
+  "GAZE_DWELL_MS": "gaze-point",
+  "GAZE_SLOW_TAU": "gaze-point",
+  "GAZE_DEAD_PX": "gaze-point",
+  "GAZE_STICK_PX": "gaze-point",
+  "gazePoint": "gaze-point",
+  "oneEuro": "gaze-point",
+  "gaze": "gaze-read",
+  "gazeFrameP": "gaze-read",
+  "gazeFrame": "gaze-read",
+  "gazeRead": "gaze-read",
+  "clips": "aizuchi",
+  "loadClips": "aizuchi",
+  "aiAizuchi": "aizuchi",
+  "player": "audio",
+  "ensurePlayer": "audio",
+  "mic": "mic"
+ },
+ "moveLines": [],
+ "headers": {}
+}
