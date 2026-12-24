@@ -194,6 +194,9 @@ function systemPrompt(ctx, profile = {}, mood = {}, emotionTag = false, memo = [
 
   const who = [];
   if (profile.name) who.push(`呼び名は「${String(profile.name).slice(0, 20)}」`);
+  lines.push('', '# 呼び名', profile.name
+    ? `- 相手の呼び名は「${String(profile.name).slice(0, 20)}」。あいさつ、ねぎらい、話題の切り替えなどで自然に呼び名で呼びかける。毎回は呼ばない(2〜3回に1回ほど)。すでに敬称が付いていれば重ねず、付いていなければ「さん」を付ける。`
+    : '- 相手が名乗ったら、すぐにその呼び名で一度呼びかけ、以後も自然に使う。名乗っていないうちは、名前をたずねたり決めつけたりしない。');
   if (profile.gen) who.push(`${String(profile.gen).slice(0, 20)}生まれ`);
   if (who.length) lines.push('', '# 相手について', '- ' + who.join('、'));
   lines.push(...estLines(profile));

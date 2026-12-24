@@ -6,6 +6,26 @@ window.fetch = (u, o = {}) => (typeof u === 'string' && u.startsWith('/api/')
 const $ = (s) => document.querySelector(s);
 const RATE = 24000; // speech.cpp の realtime が受け付けるサンプルレート
 const GREET = '(会話が始まりました。時間帯に合ったあいさつから、短く声をかけてください)';
+const BACK = '(相手が席に戻ってきました。「おかえりなさい」と短く迎えてください。呼び名が分かっていれば、呼び名で呼びかけてください)';
+// 名乗ったら覚える: 「私のことは○○と呼んで」「名前は○○です」。覚えた呼び名は設定(このブラウザの中)に残り、次からも呼びかけに使う
+const NAME_RES = [
+  /(?:私|わたし|わたくし|僕|ぼく|俺|おれ|うち)(?:のこと)?[はを]?[、\s]*([^、。\s]{1,12}?)(?:と|って)[、\s]*(?:呼んで|よんで|呼ばれて)/,
+  /(?:名前|なまえ)は[、\s]*([^、。\s]{1,12}?)[、\s]*(?:です|と(?:いい|言い|申し)ます|って(?:いい|言い)ます|だよ|。|$)/,
+  /(?:^|[、。\s])([^、。\sはをがにで]{1,10}?)(?:と|って)(?:呼んで|よんで)(?:ください|くれ|ほしい|もらえ|ね|よ|$)/,
+];
+function learnName(text) {
+  for (const re of NAME_RES) {
+    const m = re.exec(String(text || '')); if (!m) continue;
+    const name = m[1].replace(/^[「『"']+|[」』"']+$/g, '').trim();
+    if (!name || /^(何|なん|なに|どう|そう|こう|ああ|それ|これ|あれ|名前|自分)/.test(name)) continue;
+    if (name === cfg.name) return name;
+    cfg.name = name; localStorage.setItem('chanoma', JSON.stringify(cfg));
+    const f = $('#f-name'); if (f) f.value = name;
+    note(`呼び名を「${name}」と覚えました(設定でいつでも変えられます)。`);
+    return name;
+  }
+  return null;
+}
 const NUDGE = '(しばらく沈黙が続いています。押しつけにならないよう、軽い話題を一つだけ振ってください)';
 const AIZUCHI = /^((うん|はい|ええ|へえ|へ|ほう|ほ|ふーん|ふうん|ふ|そう|そうか|そっか|そうなんだ|そうですね|そうですか|なるほど|あ|ああ|お|おお|まじ|たしかに|確かに|ですね|ね)[ー〜っん]*)+$/;
 
@@ -222,6 +242,7 @@ async function startTurn(userText, opt = {}) {
   const mood = { latencySec: S.latency, lastChars: userText ? userText.length : null, interrupts: S.interrupts,
     justInterrupted: S.justInterrupted, silent: !!opt.nudge };
   S.justInterrupted = false; S.latency = null;
+  if (userText) learnName(userText);
   S.history.push({ role: 'user', content: userText || opt.hidden || (opt.greet ? GREET : NUDGE) });
   const turn = S.turn = { abort: new AbortController(), sentences: [], text: '', chain: Promise.resolve(), el: null };
   const wantTag = engine() === 'zen'; // ZEN-TTS のときは返事の先頭に声の調子の印を付けてもらう
@@ -1454,7 +1475,7 @@ function gazeTick() {
       if (cfg.mode !== 'talk') setMode('talk');
       Promise.resolve(start()).catch((e) => err(e.message || e)).finally(() => { gaze.starting = false; });
     } else if (gaze.autoListen && gaze.autoListen !== 'mouth' && cfg.mode === 'listen') {
-      gaze.autoListen = false; setMode('talk'); note('戻ってきたので、話し相手に戻りました。'); if (!S.turn) startTurn(null, { greet: true });
+      gaze.autoListen = false; setMode('talk'); note('戻ってきたので、話し相手に戻りました。'); if (!S.turn) startTurn(null, { greet: true, hidden: BACK });
     }
   }
   gazeChip();
@@ -1526,7 +1547,7 @@ async function runDemo() {
     Object.assign(cfg, { mode: 'talk', scene: 'chashitsu', tts: 'zen', face: true, wxScene: true, nudge: false, waitEnd: false, aizuchi: false,
       gaze: true, gazeDebug: false, gazeCal: null, lipGate: false, ageEst: !!script.gaze?.age, genderEst: false });
     stopGaze();
-    document.body.dataset.scene = cfg.scene; setMode('talk'); S.demo = true; S.history = [];
+    document.body.dataset.scene = cfg.scene; setMode('talk'); S.demo = true; S.history = []; cfg.name = ''; // 呼び名は、デモの中で名乗って覚えてもらう
     player ??= new Player(); await player.ctx.resume();
     note('デモ: 声を読み込んでいます(' + me + ' / ' + friend + ' / ' + cfg.zenVoice + ')');
     await Promise.all([demoVoice(me), demoVoice(friend), loadZen()]);
