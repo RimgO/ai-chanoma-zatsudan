@@ -21,7 +21,7 @@ function resample(f, from, to = RATE) {
   for (let i = 0; i < n; i++) { const p = i * from / to, a = Math.floor(p), b = Math.min(a + 1, f.length - 1); o[i] = f[a] + (f[b] - f[a]) * (p - a); }
   return o;
 }
-// 口が動いていないあいだは聞き取らない(設定でオンのとき)。カメラで顔が見えていて口が止まっていれば、マイクの音の代わりに無音を渡す。
+// 口が動いていないあいだは聞き取らない(既定でオン)。カメラで顔が見えていて口が止まっていれば、マイクの音の代わりに無音を渡す。
 // 口が動き出したら、直前の0.5秒ぶんの音を先に渡して、話し始めが欠けないようにする。顔が見えないときは判断できないので、そのまま聞き取る。
 function lipGate(f) {
   if (!cfg.lipGate || !gaze.on || !gaze.present || S.demo) { gaze.pre = []; gaze.muted = false; return [f]; }
