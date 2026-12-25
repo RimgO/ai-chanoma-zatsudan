@@ -26,6 +26,6 @@ python3 tools/refactor/ui.py . /tmp/ui.json && python3 tools/refactor/uidiff.py 
 - `baseline/` は分ける前の記録。機能を変えたときは、変わる点を確かめたうえで取り直す。
 - `split.mjs` は、行の対応表(`plan-*.json`)に従って1つのファイルを機械的に分ける道具。今回の分割に使った。
 
-## 残している判断
+## 分けたあとに変えたこと
 
-- サーバーは方言の「しっかり使う」(`level: 'strong'`)と地域の直接指定(`area`)を受け付けるが、画面からは送っていない。
+- サーバーから、方言の「しっかり使う」(`level: 'strong'`)と地域の直接指定(`area`)を外した。画面からは使っていなかった。基準の記録 `chat-dialect-strong` は、方言を使わない応答に取り直した。

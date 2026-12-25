@@ -1,6 +1,8 @@
 {
   "name": "chanoma-functions",
   "private": true,
+  "author": "RimgO",
+  "license": "MIT",
   "type": "module",
   "main": "index.js",
   "engines": { "node": "22" },

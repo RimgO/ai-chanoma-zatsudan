@@ -32,7 +32,11 @@ http://127.0.0.1:5173 を Chrome で開き、「話しはじめる」を押し�
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | ファイルの構成、データの流れ、情報の扱い |
 | [docs/SPEC.md](docs/SPEC.md) | 仕様書(会話の設計、要件、API) |
 
-## 使っている部品とライセンス
+## ライセンス
+
+このリポジトリのコードは [MIT License](LICENSE) です(Copyright (c) 2026 RimgO)。自由に使い、直し、広めてください。
+
+下の部品には、それぞれのライセンスが適用されます。とくに ZEN-TTS は MIT ではなく、改変や再配布が禁じられています。
 
 | 役割 | 部品 | ライセンス |
 | --- | --- | --- |

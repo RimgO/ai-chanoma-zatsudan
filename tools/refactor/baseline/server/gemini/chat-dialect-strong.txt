@@ -1,5 +1,5 @@
 200 text/event-stream; charset=utf-8 coop=same-origin
-data: {"t":"返事14b285422851です。"}
+data: {"t":"返事29c394e182beです。"}
 
 data: {"t":"[emotion:happy]二文目もあります。"}
 
