@@ -1,5 +1,5 @@
 // よく使う言葉(辞書): 文字起こしの修正、一覧、取り込みと書き出し
-import { $, S, cfg, err, note } from './core.js';
+import { $, S, cfg, err, note, saveCfg } from './core.js';
 
 const normKey = (s) => String(s).replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[A-Z]/g, (c) => c.toLowerCase());
 function findLocalSpans(text, dict) {
@@ -62,7 +62,7 @@ async function applyDict(raw) {
   return res.text || raw;
 }
 function saveDict() {
-  localStorage.setItem('chanoma', JSON.stringify(cfg));
+  saveCfg();
   renderDict();
   updateLayaBadge();
 }

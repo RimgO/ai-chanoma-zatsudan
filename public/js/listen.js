@@ -1,5 +1,5 @@
 // 聞き役モード: 要約と次のネタ。モードの切り替え
-import { $, S, cfg, err, log, note } from './core.js';
+import { $, S, cfg, err, log, note, saveCfg } from './core.js';
 import { caption, nod, setState, showFace } from './view.js';
 import { armNudge, interrupt, startTurn } from './turn.js';
 import { refreshTopics } from './topics.js';
@@ -38,7 +38,7 @@ async function runDigest() {
 }
 function setMode(mode, initial) {
   const was = cfg.mode; cfg.mode = mode;
-  localStorage.setItem('chanoma', JSON.stringify(cfg));
+  saveCfg();
   document.body.classList.toggle('listen', mode === 'listen');
   $('#m-talk').setAttribute('aria-checked', mode === 'talk'); $('#m-listen').setAttribute('aria-checked', mode === 'listen');
   $('#digest').hidden = mode !== 'listen';

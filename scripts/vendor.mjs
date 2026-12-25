@@ -62,7 +62,6 @@ function zenTts() {
   }
 }
 
-fs.rmSync(path.join(vendorDir, 'moonshine'), { recursive: true, force: true }); // 以前の版が置いた Moonshine を片付ける
 zenTts();
 await mediapipe();
 // face-api(年代・性別の推定): MIT。実行ファイルとモデルを npm のパッケージから写す。

@@ -1,11 +1,11 @@
 // 今日の情報: 天気の場所、現在地、空模様の背景
-import { $, S, cfg, note } from './core.js';
+import { $, S, cfg, note, saveCfg } from './core.js';
 
 // 天気の場所: 現在地を使う設定なら "geo:緯度,経度"(約1km単位に丸める)、そうでなければ地名
 function placeParam() { return cfg.useGeo && cfg.geo ? `geo:${cfg.geo.lat},${cfg.geo.lon}` : cfg.place; }
 function locate() {
   return new Promise((ok, ng) => navigator.geolocation.getCurrentPosition(
-    (p) => { cfg.geo = { lat: p.coords.latitude.toFixed(2), lon: p.coords.longitude.toFixed(2) }; localStorage.setItem('chanoma', JSON.stringify(cfg)); ok(); },
+    (p) => { cfg.geo = { lat: p.coords.latitude.toFixed(2), lon: p.coords.longitude.toFixed(2) }; saveCfg(); ok(); },
     (e) => ng(new Error(e.code === 1 ? '位置情報の利用が許可されていません。ブラウザのサイト設定で位置情報を「許可」にしてください。'
       : e.code === 3 ? '時間内に現在地を取得できませんでした。' : '現在地を特定できませんでした。')),
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }));

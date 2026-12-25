@@ -1,9 +1,9 @@
 // 目線の位置合わせ(マウスで13点)
-import { $, cfg, note } from './core.js';
+import { $, cfg, note, saveCfg } from './core.js';
 import { gazeDebugDraw, startGaze } from './gaze.js';
 import { gaze } from './gaze-read.js';
 
-// 画面の9か所に順に印を出す。印を見ながらクリックしてもらい、そのときの顔の向きと目の動きを集めて、
+// 画面の13か所に順に印を出す。印を見ながらクリックしてもらい、そのときの顔の向きと目の動きを集めて、
 // 「向き・目の動き → 画面上の位置」の一次式を最小二乗で求める。結果は端末に保存する。
 const gazeFeat = (r) => (r.ix != null ? [1, r.headX, r.headY, r.ix, r.iy] : [1, r.headX, r.headY, -r.eyeL / 3 + 0.5, -r.eyeU / 5]); // 顔の向きと黒目の位置
 const CAL_V = 2, CAL_MS = 1500; // 1点につき1.5秒ぶん集める
@@ -33,7 +33,7 @@ function calShow() {
 }
 function calEnd(msg) { gaze.cal = null; $('#cal').hidden = true; if (msg) note(msg); calNote(); gazeDebugDraw(); }
 async function calStart() {
-  if (!cfg.gaze) { cfg.gaze = true; $('#f-gaze').checked = true; localStorage.setItem('chanoma', JSON.stringify(cfg)); }
+  if (!cfg.gaze) { cfg.gaze = true; $('#f-gaze').checked = true; saveCfg(); }
   if (!gaze.on) await startGaze();
   if (!gaze.on) return note('位置合わせを始められません。目線の検出が動いていません。');
   gaze.cal = { i: 0, X: [], S: [], tx: [], ty: [], buf: [], hbuf: [], head: null, until: 0 }; $('#cal').hidden = false; calShow(); $('#cal-target').focus();
@@ -80,11 +80,11 @@ function calTake() { // 集めた値の中央値を使う。見つめている�
   const sd = (v) => { const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
   const jit = median(c.S.map((rows) => Math.hypot(sd(rows.map((f) => dot(wx, f))), sd(rows.map((f) => dot(wy, f))))));
   const d = new Date(), at = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  cfg.gazeCal = { v: CAL_V, wx, wy, head: c.head, n: c.X.length, err: pct(fit), loo: pct(loo), jit: pct(jit), at }; localStorage.setItem('chanoma', JSON.stringify(cfg)); gaze.sx = gaze.sy = null; gaze.fx = gaze.fy = null;
+  cfg.gazeCal = { v: CAL_V, wx, wy, head: c.head, n: c.X.length, err: pct(fit), loo: pct(loo), jit: pct(jit), at }; saveCfg(); gaze.sx = gaze.sy = null; gaze.fx = gaze.fy = null;
   calEnd(`目線の位置合わせが済みました(当てはめ 約${pct(fit)}% / 未知の点 約${pct(loo)}% / ふらつき 約${pct(jit)}%)。`);
 }
 $('#cal-start').onclick = () => calStart();
-$('#cal-clear').onclick = () => { cfg.gazeCal = null; localStorage.setItem('chanoma', JSON.stringify(cfg)); gaze.sx = gaze.sy = null; calEnd('目線の位置合わせを消しました。'); };
+$('#cal-clear').onclick = () => { cfg.gazeCal = null; saveCfg(); gaze.sx = gaze.sy = null; calEnd('目線の位置合わせを消しました。'); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && gaze.cal) calEnd('位置合わせをやめました。'); });
 
 export { CAL_SCALE, CAL_SHIFT, CAL_V, calNote, calTake, gazeFeat };

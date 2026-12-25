@@ -1,6 +1,6 @@
 // 茶の間 — ブラウザ側の入口。常時聞き取り + 割り込み + 逐次合成で全二重のふるまいを作る。
 // ここは起動の手順だけ。中身は js/ の役割ごとのファイルにある。
-import { $, S, cfg, note } from './js/core.js';
+import { $, S, cfg, note, saveCfg } from './js/core.js';
 import { asrEngine, engine, loadZen } from './js/voice.js';
 import { sherpaModule } from './js/asr-sherpa.js';
 import { setMode } from './js/listen.js';
@@ -37,6 +37,6 @@ async function preload() {
   const r = await Promise.allSettled(jobs);
   note(r.every((x) => x.status === 'fulfilled') ? 'モデルの読み込みが済みました。' : '一部のモデルは「話しはじめる」を押したときに読み込みます。');
 }
-if (cfg.gazeCal && cfg.gazeCal.v !== CAL_V) { cfg.gazeCal = null; localStorage.setItem('chanoma', JSON.stringify(cfg)); } // 以前の方式の位置合わせは使えないので消す
+if (cfg.gazeCal && cfg.gazeCal.v !== CAL_V) { cfg.gazeCal = null; saveCfg(); } // 以前の方式の位置合わせは使えないので消す
 calNote();
 setTimeout(() => preload().then(() => gazeDebugDraw()), 800);

@@ -1,5 +1,5 @@
 // 設定欄と cfg をつなぐ
-import { $, S, cfg, note } from './core.js';
+import { $, S, cfg, note, saveCfg } from './core.js';
 import { setState, showFace } from './view.js';
 import { resumeAi } from './turn.js';
 import { refreshTopics } from './topics.js';
@@ -15,7 +15,7 @@ for (const [id, key] of [['#f-scene', 'scene'], ['#f-humor', 'humor'], ['#f-wx',
   if (isCheck) el.checked = cfg[key]; else if (key !== 'model') el.value = cfg[key];
   el.onchange = () => {
     cfg[key] = isCheck ? el.checked : el.value.trim();
-    localStorage.setItem('chanoma', JSON.stringify(cfg));
+    saveCfg();
     if (key === 'place') { refreshToday(); refreshTopics(); }
     if (key === 'wxScene') drawWeather(S.wxNow);
     if (key === 'gaze') { if (cfg.gaze) startGaze(); else stopGaze(); }
