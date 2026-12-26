@@ -36,10 +36,11 @@ function gazeDebugDraw(r) {
     '位置合わせ: ' + (bull.fit ? `済み(${cfg.gazeCal?.at}) ずれの目安 約${cfg.gazeCal?.err}px` : cfg.gazeCal ? '前回のものがあります(6点の確認が必要)' : 'なし'),
   ].filter(Boolean).join('\n');
 }
-// 見ている位置をどのエンジンで求めているか(カメラがオンのときだけ、聞き取り・声・頭脳と同じ行に出す)
+// 見ている位置をどのエンジンで求めているか(聞き取り・声・頭脳と同じ行に、いつも出す。デモの収録中は隠す)
 function eyeChip() {
-  const c = $('#c-eye'); c.hidden = !cfg.gaze || !!gaze.sim || !!S.demo; if (c.hidden) return;
-  const [ok, t] = !gaze.on ? (gaze.error ? [false, '使えません'] : [false, '準備中'])
+  const c = $('#c-eye'); c.hidden = !!gaze.sim || !!S.demo; if (c.hidden) return;
+  const [ok, t] = !cfg.gaze ? [false, (S.caps.bullseye ? 'BullsEye' : 'MediaPipe') + '(カメラはオフ)']
+    : !gaze.on ? (gaze.error ? [false, '使えません'] : [false, '準備中'])
     : bull.state === 'ready' ? [true, bull.fit ? 'BullsEye(位置合わせ済み)' : 'BullsEye(位置合わせ前)']
     : bull.state === 'loading' ? [false, 'MediaPipe(BullsEye を読み込み中)'] : [false, 'MediaPipe で代替(おおよその位置)'];
   if (c.textContent !== '目線のエンジン: ' + t) chip('#c-eye', ok, '目線のエンジン: ' + t);
@@ -140,4 +141,4 @@ function stopGaze() {
   $('#listener').style.removeProperty('--gx'); $('#listener').style.removeProperty('--gy'); gazeChip(); gazeDebugDraw();
 }
 
-export { gazeDebugDraw, startGaze, stopGaze };
+export { eyeChip, gazeDebugDraw, startGaze, stopGaze };

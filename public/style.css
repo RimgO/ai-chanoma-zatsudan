@@ -65,7 +65,7 @@ body:not([data-scene="none"]) .controls { background: color-mix(in srgb, var(--p
 html, body { height: 100%; margin: 0; }
 body { background: var(--paper); color: var(--ink); font-family: var(--sans); display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
 main { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; padding: 20px 28px; }
-header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+header { position: relative; z-index: 2; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 h1 { font-family: var(--serif); font-size: 26px; letter-spacing: .18em; margin: 0; font-weight: 600; }
 .today { color: var(--ink-2); font-size: 13px; }
 .chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }

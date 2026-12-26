@@ -6,7 +6,7 @@ import { sherpaModule } from './js/asr-sherpa.js';
 import { setMode } from './js/listen.js';
 import { refreshTopics } from './js/topics.js';
 import { renderDict, updateLayaBadge } from './js/dict.js';
-import { gazeDebugDraw, startGaze } from './js/gaze.js';
+import { eyeChip, gazeDebugDraw, startGaze } from './js/gaze.js';
 import { CAL_V, calNote } from './js/calibrate.js';
 import { DEMO, runDemo } from './js/demo.js';
 import { refreshStatus, warmLlm } from './js/status.js';
@@ -26,7 +26,7 @@ refreshStatus().then(warmLlm); refreshToday(); refreshTopics();
 setInterval(refreshToday, 600e3); // 天気は10分ごとに取り直す
 // 起動後に、使う予定のモデルを先に読み込んでおく(「話しはじめる」を押してからの待ち時間を減らす)
 async function preload() {
-  await refreshStatus();
+  await refreshStatus(); eyeChip();
   if (S.demo || S.on) return;
   const jobs = [];
   if (asrEngine() === 'sherpa') jobs.push(sherpaModule());
