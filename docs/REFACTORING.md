@@ -30,3 +30,4 @@ python3 tools/refactor/ui.py . /tmp/ui.json && python3 tools/refactor/uidiff.py 
 
 - サーバーから、方言の「しっかり使う」(`level: 'strong'`)と地域の直接指定(`area`)を外した。画面からは使っていなかった。基準の記録 `chat-dialect-strong` は、方言を使わない応答に取り直した。
 - 設定「口が動いていないときは聞き取らない」(`lipGate`)の既定をオンにした。基準の記録 `ui.json` を取り直した。
+- 目線の位置の検出を MediaPipe から BullsEye に変えた(口・在席は MediaPipe のまま。統計を送らない 0.10.35 に固定)。位置合わせの操作、設定の項目、上部の札が変わったので、基準の記録を取り直した。記録は、目線の部品を用意した状態のもの。

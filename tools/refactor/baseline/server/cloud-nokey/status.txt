@@ -1,2 +1,2 @@
 200 application/json; charset=utf-8 coop=same-origin
-{"speech":{"ok":false},"llm":{"provider":null,"model":null,"models":[],"hint":"返事を作る LLM の鍵(GEMINI_API_KEY など)が設定されていません。"},"laya":{"ok":false},"zen":true,"sherpa":{"onlineStream":true},"demog":true,"gaze":true,"defaultPlace":"東京","cloud":true,"needPass":false,"passOk":true,"openToday":false}
+{"speech":{"ok":false},"llm":{"provider":null,"model":null,"models":[],"hint":"返事を作る LLM の鍵(GEMINI_API_KEY など)が設定されていません。"},"laya":{"ok":false},"zen":true,"sherpa":{"onlineStream":true},"bullseye":true,"demog":true,"gaze":true,"defaultPlace":"東京","cloud":true,"needPass":false,"passOk":true,"openToday":false}
