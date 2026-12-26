@@ -54,6 +54,7 @@ npm start
 - 使えないときは、自動で ReazonSpeech に切り替わる。
 - `models/` は `public/` の外にあり、Git にも Firebase にも載らない。
 - やめるときは、設定を戻して `models/nano/` を消す。
+- 使ってみた結果と、`main` に採用しなかった理由は [NANO.md](NANO.md) にある。
 
 ## 環境変数
 
