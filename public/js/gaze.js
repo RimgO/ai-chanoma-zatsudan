@@ -1,5 +1,6 @@
 // 目線と在席: 見つめたら話しはじめる、いなくなったら聞き役へ。上部の札と確認用の表示
 import { $, S, cfg, err, note } from './core.js';
+import { chip } from './view.js';
 import { out } from './voice.js';
 import { startTurn } from './turn.js';
 import { setMode } from './listen.js';
@@ -35,7 +36,16 @@ function gazeDebugDraw(r) {
     '位置合わせ: ' + (bull.fit ? `済み(${cfg.gazeCal?.at}) ずれの目安 約${cfg.gazeCal?.err}px` : cfg.gazeCal ? '前回のものがあります(6点の確認が必要)' : 'なし'),
   ].filter(Boolean).join('\n');
 }
+// 見ている位置をどのエンジンで求めているか(カメラがオンのときだけ、聞き取り・声・頭脳と同じ行に出す)
+function eyeChip() {
+  const c = $('#c-eye'); c.hidden = !cfg.gaze || !!gaze.sim || !!S.demo; if (c.hidden) return;
+  const [ok, t] = !gaze.on ? (gaze.error ? [false, '使えません'] : [false, '準備中'])
+    : bull.state === 'ready' ? [true, bull.fit ? 'BullsEye(位置合わせ済み)' : 'BullsEye(位置合わせ前)']
+    : bull.state === 'loading' ? [false, 'MediaPipe(BullsEye を読み込み中)'] : [false, 'MediaPipe で代替(おおよその位置)'];
+  if (c.textContent !== '目線のエンジン: ' + t) chip('#c-eye', ok, '目線のエンジン: ' + t);
+}
 function gazeChip() {
+  eyeChip();
   const mc = $('#c-mouth'); mc.hidden = !gaze.on;
   if (gaze.on) { // 口の動き。聞き取りを止めているときは、それも示す
     const gated = cfg.lipGate && gaze.present && !gaze.mouthMoving;
@@ -111,7 +121,7 @@ function gazeTick() {
 }
 async function startGaze() {
   if (gaze.on || (S.demo && !gaze.sim)) return;
-  gaze.error = '';
+  gaze.error = ''; eyeChip();
   try {
     if (!S.caps.gaze && !window.__gazeDetect && !gaze.sim) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
     if (!window.__gazeDetect && !gaze.sim) { const w = await gazeFrame(); await w.gazeInit(1280, 720); gaze.win = w; }
@@ -121,7 +131,7 @@ async function startGaze() {
   } catch (e) {
     try { gazeFrameP?.then((w) => w.gazeStop()).catch(() => {}); } catch {}
     gaze.error = e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません(ブラウザのサイト設定でカメラを許可してください)' : e.name === 'NotFoundError' ? 'カメラが見つかりません' : String(e.message || e).split('\n')[0].slice(0, 160);
-    note('目線の検出を始められません: ' + gaze.error); gazeDebugDraw();
+    note('目線の検出を始められません: ' + gaze.error); gazeDebugDraw(); eyeChip();
   }
 }
 function stopGaze() {
