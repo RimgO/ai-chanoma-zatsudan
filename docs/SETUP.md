@@ -2,7 +2,7 @@
 
 ## 起動
 
-Node.js 20 以降が必要です。speech.cpp だけで使うなら `node server.mjs` で動き、追加パッケージは要りません。
+Node.js 22 以降が必要です。speech.cpp だけで使うなら `node server.mjs` で動き、追加パッケージは要りません。
 
 ```sh
 # 1) speech.cpp(任意。声・聞き取り・発話検出の3モデルを載せる。なくても 3 の部品で話せる)

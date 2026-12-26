@@ -1,6 +1,6 @@
 // 目線: 画面のどこを見ているかを求め、話題の葉を見つめて選ぶ
 import { $, S, cfg, note } from './core.js';
-import { CAL_SCALE, CAL_SHIFT, calTake, gazeFeat } from './calibrate.js';
+import { bull, bullPoint } from './bullseye.js';
 import { gaze } from './gaze-read.js';
 
 // One Euro フィルター: 動きが小さいときは強くならしてふらつきを消し、大きく動いたときは弱めて遅れを減らす
@@ -13,19 +13,17 @@ function oneEuro(minCut = 0.8, beta = 3, dCut = 1) {
     return x;
   };
 }
+function moveTo(r, t) { gaze.fx ||= oneEuro(); gaze.fy ||= oneEuro(); gaze.sx = gaze.fx(r.px, t); gaze.sy = gaze.fy(r.py, t); }
 // 見ている位置の印を動かし、話題の葉に1秒とどまったら、その葉を選ぶ
 const GAZE_DWELL_MS = 1000, GAZE_SLOW_TAU = 800, GAZE_DEAD_PX = 14, GAZE_STICK_PX = 44;
 // 話題の木の近くでは狙いを定めやすくする: 追いかけ方を遅くする(時定数0.8秒)、小さな揺れ(14px以内)では印を動かさない、いったん乗った葉からは44px離れるまで外れない、印を葉の中心へ寄せて見せる
 function gazePoint(r) {
   const dot = $('#gaze-dot'), now = performance.now();
-  const ok = r?.present && Number.isFinite(r.headX) && !r.blink; // まばたきの最中は黒目が読めないので、位置を更新しない
-  if (ok) {
-    if (gaze.cal?.until) { gaze.cal.buf.push(gazeFeat(r)); if (Number.isFinite(r.fcx)) gaze.cal.hbuf.push([r.fcx, r.fcy, r.fw]); } // 位置合わせの計測中
-    gazeDrift(r, now);
-    if (cfg.gazeCal && !gaze.sim) { const c = cfg.gazeCal, f = gazeFeat(r), dot = (w) => w.reduce((a, v, i) => a + v * f[i], 0); r.px = Math.max(0, Math.min(1, dot(c.wx))); r.py = Math.max(0, Math.min(1, dot(c.wy))); }
-    if (Number.isFinite(r.px)) { gaze.fx ||= oneEuro(); gaze.fy ||= oneEuro(); gaze.sx = gaze.fx(r.px, now); gaze.sy = gaze.fy(r.py, now); }
-  }
-  if (gaze.cal?.until && now >= gaze.cal.until) calTake();
+  const p = !gaze.sim && r?.present ? bullPoint() : null, clamp = (v) => Math.max(0, Math.min(1, v));
+  if (p) { // BullsEye の値。新しい値が届いたときだけ動かす(まばたきの最中は届かないので、その場にとどまる)
+    r.px = clamp(p.x); r.py = clamp(p.y);
+    if (p.at !== gaze.pAt) { gaze.pAt = p.at; moveTo(r, p.at); }
+  } else if (r?.present && Number.isFinite(r.px) && !r.blink && !(bull.tracker && !gaze.sim)) moveTo(r, now); // BullsEye が使えないとき、読み込んでいるあいだは、顔の向きと黒目からのおおよその位置
   const has = r?.present && gaze.sx != null;
   let x = -1, y = -1;
   if (has) {
@@ -72,16 +70,6 @@ function gazePoint(r) {
     dot.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`;
   }
   dot.classList.toggle('lost', !r?.present);
-}
-
-// 位置合わせのときから頭の位置が大きく変わったままなら、やり直しを一度だけ勧める
-function gazeDrift(r, now) {
-  const h = cfg.gazeCal?.head; if (!h || gaze.cal || !Number.isFinite(r.fcx)) return;
-  const off = Math.hypot(r.fcx - h[0], r.fcy - h[1]) > CAL_SHIFT * 1.6 || Math.abs(r.fw / h[2] - 1) > CAL_SCALE * 1.5;
-  gaze.drifted = off;
-  if (!off) { gaze.driftAt = 0; gaze.driftTold = false; return; }
-  gaze.driftAt ||= now;
-  if (now - gaze.driftAt > 8000 && !gaze.driftTold) { gaze.driftTold = true; note('座る位置が位置合わせのときから変わったようです。目線がずれるときは、設定の「位置合わせをする」をやり直してください。'); }
 }
 
 export { gazePoint };

@@ -24,6 +24,7 @@ window.gazeInit = async (w = 320, h = 240) => {
 // まだ映像が来ていなければ null を返す
 window.gazeDetect = () => (video && video.readyState >= 2 ? det.detectForVideo(video, performance.now()) : null);
 window.gazeSize = () => (video ? [video.videoWidth, video.videoHeight] : [0, 0]);
+window.gazeStream = () => stream; // BullsEye にも同じカメラの映像を渡す
 window.gazeStop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; video?.remove(); video = null; };
 // 年代・性別の推定(face-api)。設定でオンのときだけ読み込む
 let fa = null;

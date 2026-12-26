@@ -29,7 +29,7 @@ export async function handle(req, res) {
     if (url.pathname === '/api/status' && CLOUD) { // クラウドでは部品はすべて Hosting に載せてある前提。手元のサービスは探さない
       const ok = passOk(req);
       return json(res, 200, { speech: { ok: false }, llm: ok ? await llmInfo() : { provider: null, model: null, models: [], hint: '合言葉を入れてください。' }, laya: { ok: false },
-        zen: true, sherpa: { onlineStream: true }, demog: true, gaze: true, defaultPlace: DEFAULT_PLACE, cloud: true, needPass: !!PASS && !openToday(), passOk: ok, openToday: openToday() });
+        zen: true, sherpa: { onlineStream: true }, bullseye: true, demog: true, gaze: true, defaultPlace: DEFAULT_PLACE, cloud: true, needPass: !!PASS && !openToday(), passOk: ok, openToday: openToday() });
     }
     if (url.pathname.startsWith('/api/') && url.pathname !== '/api/status' && !passOk(req)) return json(res, 401, { error: '合言葉が違います' });
     if (req.method === 'POST' && LLM_PATHS.has(url.pathname)) { const over = overLimit(req); if (over) return json(res, 429, { error: over }); }
@@ -39,7 +39,7 @@ export async function handle(req, res) {
       const zen = fs.existsSync(path.join(PUBLIC, 'vendor', 'zen-tts', 'dist', 'index.js'));
       const sherpaDir = path.join(PUBLIC, 'vendor', 'sherpa-ja');
       const sherpa = fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-wasm-main-vad-asr.js')) && { onlineStream: fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-online-stream.js')) };
-      return json(res, 200, { speech, llm, laya, zen, sherpa, demog: fs.existsSync(path.join(PUBLIC, 'vendor', 'face-api', 'model', 'age_gender_model.bin')), gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE , needPass: !!PASS && !openToday(), passOk: passOk(req), openToday: openToday() });
+      return json(res, 200, { speech, llm, laya, zen, sherpa, bullseye: fs.existsSync(path.join(PUBLIC, 'vendor', 'bullseye', 'sdk', 'index.js')), demog: fs.existsSync(path.join(PUBLIC, 'vendor', 'face-api', 'model', 'age_gender_model.bin')), gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE , needPass: !!PASS && !openToday(), passOk: passOk(req), openToday: openToday() });
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);

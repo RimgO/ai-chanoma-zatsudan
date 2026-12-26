@@ -5,7 +5,7 @@ window.fetch = (u, o = {}) => (typeof u === 'string' && u.startsWith('/api/')
   ? rawFetch(u, { ...o, headers: { ...(o.headers || {}), 'x-chanoma-pass': encodeURIComponent(localStorage.getItem(PASS_KEY) || '') } }) : rawFetch(u, o));
 const $ = (s) => document.querySelector(s);
 const RATE = 24000; // speech.cpp の realtime が受け付けるサンプルレート
-const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: true, ageEst: false, genderEst: false, gazeHi: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', dialect: false, name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
+const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: true, ageEst: false, genderEst: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', dialect: false, name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 // 以前の版で保存された設定を、いまの形に直す
 if (!['auto', 'sherpa', 'speech'].includes(cfg.asr)) cfg.asr = 'auto';

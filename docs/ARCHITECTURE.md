@@ -42,12 +42,13 @@
 | 声 | `voice.js`(方式選びと合成)、`audio.js`(再生と割り込み) |
 | 聞き取り | `mic.js` → `asr-sherpa.js` または `asr-speech.js` → `asr-events.js` |
 | モード | `topics.js`(話し相手の話題の候補)、`listen.js`(聞き役の要約) |
-| カメラ | `gaze-read.js`(値を読む)→ `gaze-point.js`(見ている位置)→ `gaze.js`(在席の判定)、`calibrate.js`、`demog.js` |
+| カメラ | `gaze-read.js`(口・顔の向き・在席)と `bullseye.js`(見ている位置)→ `gaze-point.js`(印と話題の葉)→ `gaze.js`(在席の判定)、`calibrate.js`、`demog.js` |
 | そのほか | `weather.js`、`dict.js`、`dict-select.js`、`demo.js` |
 
 - `core.js` はほかを取り込まない。通信の差し替え(合言葉を添える)がここにあり、最初に実行される。
 - 会話のファイル(`turn`・`topics`・`listen`・`session` など)は互いに呼び合う。関数の中から呼ぶぶんには問題ないが、**ファイルの読み込み時(関数の外)に、互いに取り込み合うファイルの `const` / `let` を使わない**こと。まだ実行されておらず、エラーになる。
-- 目線と年代の推定は、隠した iframe(`gaze-frame.html`)の中で動かす。MediaPipe と sherpa-onnx が同じ名前(`window.Module`)を使ってぶつかるため。
+- BullsEye は Web Worker の中で動く。カメラは `gaze-frame.html` が開いたものを借りる。
+- 口・在席と年代の推定は、隠した iframe(`gaze-frame.html`)の中で動かす。MediaPipe と sherpa-onnx が同じ名前(`window.Module`)を使ってぶつかるため。
 - `mic-worklet.js` はマイクの音を100msごとに切り出す。
 - 試験用の口: `window.__gazeDetect`(目線の値)、`window.__demogRead`(年代の値)を置くと、カメラの代わりに使われる。
 

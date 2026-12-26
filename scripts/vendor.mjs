@@ -21,21 +21,25 @@ function copy(src, name, parts) {
   console.log(`[vendor] public/vendor/${name} を用意しました`);
 }
 
-// MediaPipe Face Landmarker(目線と在席の検出): Apache 2.0。実行ファイルは npm から写し、モデル(約4MB)は配布元から取得する。
+// MediaPipe Face Landmarker(目線と在席の検出): Apache 2.0。実行ファイルは npm から写し、モデル(約4MB)は BullsEye のパッケージから写す(無ければ配布元から取得する)。
 const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 async function mediapipe() {
   const dst = path.join(vendorDir, 'mediapipe'), model = path.join(dst, 'face_landmarker.task');
-  if (onlyMissing && fs.existsSync(model) && fs.existsSync(path.join(dst, 'vision_bundle.mjs'))) return;
-  const src = path.join(root, 'node_modules', '@mediapipe', 'tasks-vision');
+  const src = path.join(root, 'node_modules', '@mediapipe', 'tasks-vision'), mark = path.join(dst, 'version.txt');
   if (!fs.existsSync(src)) return console.warn('[vendor] MediaPipe: 先に `npm install` を実行してください。');
+  const ver = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8')).version; // 0.10.35 に固定している。1.x は使用状況の統計を Google へ送るため使わない
+  if (onlyMissing && fs.existsSync(model) && fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === ver) return; // 版が変わったら写し直す
   fs.mkdirSync(dst, { recursive: true });
   fs.copyFileSync(path.join(src, 'vision_bundle.mjs'), path.join(dst, 'vision_bundle.mjs'));
   fs.cpSync(path.join(src, 'wasm'), path.join(dst, 'wasm'), { recursive: true, filter: (f) => !/mask_tracker/.test(f) });
   try {
+    const bundled = path.join(root, 'node_modules', '@bigspinai', 'bullseye', 'models', 'landmarker'); // BullsEye に同じモデルが入っている
+    if (!fs.existsSync(model) && fs.existsSync(bundled)) fs.copyFileSync(bundled, model);
     if (!fs.existsSync(model)) {
       const r = await fetch(FACE_MODEL); if (!r.ok) throw new Error('HTTP ' + r.status);
       fs.writeFileSync(model, Buffer.from(await r.arrayBuffer()));
     }
+    fs.writeFileSync(mark, ver);
     console.log('[vendor] public/vendor/mediapipe を用意しました');
   } catch (e) { console.warn(`[vendor] MediaPipe のモデルを取得できませんでした(${e.message})。目線の検出は使えません。`); }
 }
@@ -73,4 +77,17 @@ await mediapipe();
   fs.copyFileSync(path.join(src, 'dist', 'face-api.esm.js'), path.join(dst, 'face-api.esm.js'));
   for (const f of fs.readdirSync(path.join(src, 'model'))) if (/^(age_gender_model|tiny_face_detector_model)/.test(f)) fs.copyFileSync(path.join(src, 'model', f), path.join(dst, 'model', f));
   console.log('[vendor] public/vendor/face-api を用意しました');
+})();
+// BullsEye(目線の位置): MIT。実行ファイルとモデル(約60MB)を npm のパッケージから書き出す。
+(function bullseye() {
+  const src = path.join(root, 'node_modules', '@bigspinai', 'bullseye'), dst = path.join(vendorDir, 'bullseye'), mark = path.join(dst, 'version.txt');
+  if (!fs.existsSync(src)) return console.warn('[vendor] BullsEye: 先に `npm install` を実行してください。');
+  const ver = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8')).version;
+  if (onlyMissing && fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === ver) return;
+  try {
+    fs.mkdirSync(vendorDir, { recursive: true }); fs.rmSync(dst, { recursive: true, force: true });
+    execFileSync(process.execPath, [path.join(src, 'tools', 'lab.mjs'), 'web', dst], { stdio: ['ignore', 'ignore', 'inherit'] });
+    fs.copyFileSync(path.join(src, 'LICENSE'), path.join(dst, 'LICENSE')); fs.writeFileSync(mark, ver);
+    console.log('[vendor] public/vendor/bullseye を用意しました');
+  } catch (e) { console.warn('[vendor] BullsEye を用意できませんでした(Node.js 22 以降が必要です。なくても、目線の位置はおおよその値で動きます): ' + (e.message || e)); }
 })();

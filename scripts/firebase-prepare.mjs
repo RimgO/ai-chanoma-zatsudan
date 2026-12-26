@@ -13,6 +13,7 @@ const need = [
   ['聞き取り(sherpa-onnx)', 'public/vendor/sherpa-ja/sherpa-onnx-wasm-main-vad-asr.data', 'npm run vendor:sherpa'],
   ['声(ZEN-TTS)', 'public/vendor/zen-tts/dist/index.js', 'npm run vendor'],
   ['目線(MediaPipe)', 'public/vendor/mediapipe/face_landmarker.task', 'npm run vendor'],
+  ['目線の位置(BullsEye)', 'public/vendor/bullseye/sdk/index.js', 'npm run vendor'],
   ['年代の推定(face-api)', 'public/vendor/face-api/model/age_gender_model.bin', 'npm run vendor'],
 ];
 let missing = 0;

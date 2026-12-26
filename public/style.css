@@ -139,15 +139,13 @@ body.listen .branch { display: none; }
 #pass-form { display: grid; gap: 12px; width: min(360px, 86vw); text-align: center; } #pass-form h2 { font-family: var(--serif); font-size: 22px; margin: 0; } #pass-form p { margin: 0; font-size: 13px; color: var(--ink-2); }
 #pass-input { font: inherit; font-size: 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-2); color: var(--ink); text-align: center; } #pass-msg { color: var(--warn) !important; min-height: 1.4em; }
 /* 目線の位置合わせ: 画面の13か所に順に出る印を、見ながらマウスでクリックする */
-.cal-row { display: flex; gap: 8px; } .cal-row button { padding: 6px 12px; font-size: 13px; }
+.cal-row { display: flex; flex-wrap: wrap; gap: 8px; } .cal-row button { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
 .grid .cal-note { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
-#cal { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--paper) 94%, transparent); cursor: crosshair; }
-#cal-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; max-width: min(520px, 80vw); text-align: center; font-family: var(--serif); font-size: 22px; line-height: 1.8; pointer-events: none; }
+#cal { position: fixed; inset: 0; z-index: 60; background: var(--paper); --color-background-primary: var(--paper); --color-text-primary: var(--you); }
+#cal-msg { position: absolute; left: 0; right: 0; bottom: 3%; z-index: 2; margin: 0; text-align: center; font-family: var(--serif); font-size: 20px; line-height: 1.6; color: var(--ink); pointer-events: none; }
 #cal-msg small { display: block; font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
-#cal-target { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 4px solid var(--you); background: radial-gradient(circle, var(--you) 0 6px, transparent 7px); padding: 0; cursor: pointer; transition: left .25s, top .25s; }
-#cal-target.busy { animation: cal-busy 1.5s linear both; } @keyframes cal-busy { from { box-shadow: 0 0 0 26px color-mix(in srgb, var(--you) 30%, transparent); } to { box-shadow: 0 0 0 0 color-mix(in srgb, var(--you) 30%, transparent); } }
-#cal-target:focus-visible { outline: 3px solid var(--ai); outline-offset: 4px; }
-/* 目線の確認用: 見ているおおよその位置の印と、検出の状態 */
+#cal-stop { position: absolute; right: 16px; top: 16px; z-index: 2; padding: 6px 14px; }
+.cal-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--you); outline: 3px solid var(--you); outline-offset: calc(6px + 16px * var(--k, 1)); }
 #gaze-dot { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid var(--you); background: color-mix(in srgb, var(--you) 25%, transparent); pointer-events: none; z-index: 50; transition: transform .12s linear, opacity .3s; }
 #gaze-dot.lost { opacity: .25; }
 #gaze-debug { position: fixed; left: 12px; bottom: 12px; z-index: 50; margin: 0; padding: 8px 12px; border-radius: 8px; font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: pre; background: color-mix(in srgb, var(--paper) 92%, transparent); border: 1px solid var(--line); color: var(--ink); pointer-events: none; }

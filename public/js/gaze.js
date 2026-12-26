@@ -6,6 +6,7 @@ import { setMode } from './listen.js';
 import { start } from './session.js';
 import { demogSync } from './demog.js';
 import { gazePoint } from './gaze-point.js';
+import { bull, bullCheck, bullPoint, closeBull, openBull } from './bullseye.js';
 import { BACK } from './prompts.js';
 import { gaze, gazeFrame, gazeFrameP, gazeRead } from './gaze-read.js';
 
@@ -30,8 +31,8 @@ function gazeDebugDraw(r) {
     r?.present ? `黒目    : 左右 ${f(r.ix, 3)} 上下 ${f(r.iy, 3)}` + (r.blink ? '(まばたき)' : '') : null,
     r?.present ? `印の位置: 横 ${f(r.px * 100, 0)}% 縦 ${f(r.py * 100, 0)}%` : null,
     r?.present && Number.isFinite(r.mouth) ? `口      : ${gaze.mouthMoving ? '動いている' : '止まっている'}(開き ${f(r.mouth)})` + (cfg.lipGate ? (gaze.muted ? ' → 聞き取りを止めています' : ' → 聞き取り中') : '') : null,
-    cfg.gazeCal?.head && r?.present ? '頭の位置: ' + (gaze.drifted ? '位置合わせのときから変わっています' : '位置合わせのときと同じ') : null,
-    '位置合わせ: ' + (cfg.gazeCal ? `済み(${cfg.gazeCal.at}、${cfg.gazeCal.n}点) 当てはめ${cfg.gazeCal.err}% 未知の点${cfg.gazeCal.loo ?? '-'}% ふらつき${cfg.gazeCal.jit ?? '-'}%` : 'なし'),
+    'BullsEye: ' + ({ off: '停止', loading: '読み込み中', error: '使えません(' + bull.error + ')', ready: '動作中 ' + f(bull.hz, 1) + '回毎秒 / ' + (bull.tracker?.stats().cpuThreads || '-') + 'スレッド' }[bull.state]) + (bull.state === 'ready' && !bullPoint() ? '(いまは測れていません)' : ''),
+    '位置合わせ: ' + (bull.fit ? `済み(${cfg.gazeCal?.at}) ずれの目安 約${cfg.gazeCal?.err}px` : cfg.gazeCal ? '前回のものがあります(6点の確認が必要)' : 'なし'),
   ].filter(Boolean).join('\n');
 }
 function gazeChip() {
@@ -55,6 +56,11 @@ function gazeTick() {
   let r = { present: false };
   try { if (gaze.sim) r = gaze.sim(); else if (window.__gazeDetect) r = window.__gazeDetect(); else { const res = gaze.win.gazeDetect(); r = res ? gazeRead(res) : { present: gaze.present, x: 0.5, y: 0.5, looking: gaze.looking }; } }
   catch (e) { if (gaze.error !== String(e.message || e)) { gaze.error = String(e.message || e); note('目線の検出でエラー: ' + gaze.error); } }
+  bullCheck();
+  { // 位置合わせが済んでいれば、「こちらを見ている」は目線の位置が画面の中(少し外まで)にあるかで決める。測れないときは顔の向きで決める
+    const p = !gaze.sim && r.present && bull.fit ? bullPoint() : null;
+    if (p?.exact) r.looking = p.x > -0.2 && p.x < 1.2 && p.y > -0.2 && p.y < 1.2;
+  }
   gaze.present = !!r.present; gaze.looking = !!r.looking;
   { // 口の動き: 開きが変わったか、大きく開いていれば「動いている」。止まってから1.2秒は動いている扱いにして、言葉の切れ目で途切れないようにする
     const now = performance.now(), m = r.present && Number.isFinite(r.mouth) ? r.mouth : null;
@@ -71,6 +77,7 @@ function gazeTick() {
   } else { st.removeProperty('--gx'); st.removeProperty('--gy'); }
   const now = performance.now();
   if (S.demo && !gaze.sim) return gazeChip();
+  if (gaze.cal) { gaze.lookSince = 0; gaze.talkAt = now; return gazeChip(); } // 位置合わせのあいだは、話しはじめたり聞き役に変わったりしない
   if (cfg.mode === 'talk') gaze.autoListen = false;
   // 話し相手のあいだだけ数える。AIが話しているあいだは、口が閉じていて当然なので数え直す
   const talking = S.on && cfg.mode === 'talk';
@@ -107,10 +114,10 @@ async function startGaze() {
   gaze.error = '';
   try {
     if (!S.caps.gaze && !window.__gazeDetect && !gaze.sim) throw new Error('検出モデルがまだ取得されていません(npm install → npm start をやり直してください)');
-    if (!window.__gazeDetect && !gaze.sim) { const w = await gazeFrame(); await (cfg.gazeHi ? w.gazeInit(640, 480) : w.gazeInit(320, 240)); gaze.win = w; }
+    if (!window.__gazeDetect && !gaze.sim) { const w = await gazeFrame(); await w.gazeInit(1280, 720); gaze.win = w; }
     if (!cfg.gaze) { gaze.win?.gazeStop(); return; }
     gaze.sx = gaze.sy = null; gaze.on = true; gaze.armed = true; gaze.lookSince = 0; gaze.lastSeen = performance.now(); gaze.timer = setInterval(gazeTick, 40); // 毎秒25回
-    demogSync();
+    demogSync(); openBull();
   } catch (e) {
     try { gazeFrameP?.then((w) => w.gazeStop()).catch(() => {}); } catch {}
     gaze.error = e.name === 'NotAllowedError' ? 'カメラの利用が許可されていません(ブラウザのサイト設定でカメラを許可してください)' : e.name === 'NotFoundError' ? 'カメラが見つかりません' : String(e.message || e).split('\n')[0].slice(0, 160);
@@ -119,7 +126,7 @@ async function startGaze() {
 }
 function stopGaze() {
   clearInterval(gaze.timer); gaze.on = false; gaze.present = false;
-  gaze.win?.gazeStop(); demogSync();
+  gaze.cal?.stop(); closeBull(); gaze.win?.gazeStop(); demogSync();
   $('#listener').style.removeProperty('--gx'); $('#listener').style.removeProperty('--gy'); gazeChip(); gazeDebugDraw();
 }
 

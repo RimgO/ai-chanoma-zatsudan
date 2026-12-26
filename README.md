@@ -7,11 +7,11 @@
 - **目線で操作**: 5秒見つめると話しはじめ、1秒見つめると話題を選べる。席を外すと聞き役に切り替わる(カメラを使う設定のとき)。
 - **呼び名を覚える**、**いまの天気と時間帯を背景に映す**、**現在地の方言に合わせる**(設定)。
 
-聞き取り(sherpa-onnx + ReazonSpeech)、声(ZEN-TTS)、目線(MediaPipe)はブラウザの中で動きます。カメラの映像は端末の外に出ません。マイクの音も、この既定の方式では端末の外に出ません。返事を作る LLM には、文字になった言葉を渡します。
+聞き取り(sherpa-onnx + ReazonSpeech)、声(ZEN-TTS)、目線(BullsEye と MediaPipe)はブラウザの中で動きます。カメラの映像は端末の外に出ません。マイクの音も、この既定の方式では端末の外に出ません。返事を作る LLM には、文字になった言葉を渡します。
 
 ## すぐ試す
 
-Node.js 20 以降、`git`、Chrome と、LLM が一つ必要です(Ollama、または Gemini / Anthropic の API キー)。
+Node.js 22 以降、`git`、Chrome と、LLM が一つ必要です(Ollama、または Gemini / Anthropic の API キー)。
 
 ```sh
 npm install
@@ -42,7 +42,8 @@ http://127.0.0.1:5173 を Chrome で開き、「話しはじめる」を押し�
 | --- | --- | --- |
 | 聞き取り | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)、ReazonSpeech の日本語モデル | Apache 2.0 |
 | 声 | [ZEN-TTS](https://github.com/zenryokukikai/zen-tts) | [独自](https://github.com/zenryokukikai/zen-tts/blob/main/LICENSE.md)。改変・再配布・学習利用は禁止、クレジット表示が必須 |
-| 目線 | [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | Apache 2.0 |
+| 目線の位置 | [BullsEye](https://github.com/bigspinai/bullseye)(元のモデルは Saccade.js) | MIT |
+| 口の動き・在席 | [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | Apache 2.0 |
 | 年代・性別の推定 | [face-api](https://github.com/vladmandic/face-api) | MIT |
 | 声・聞き取り(任意) | [speech.cpp](https://github.com/nyosegawa/speech.cpp) | MIT(モデルは各作者のライセンス) |
 
