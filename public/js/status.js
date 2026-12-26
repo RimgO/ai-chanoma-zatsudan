@@ -10,11 +10,12 @@ async function refreshStatus() {
     const st = await (await fetch('/api/status')).json();
     askPass(st);
     if (!S.dialectsShown) { S.dialectsShown = true; fetch('/api/dialects').then((r) => r.json()).then((d) => { const n = $('#dialect-note'); if (n && d.tables?.length) n.textContent += '。言い回しの表がある地域: ' + d.tables.map((t) => t.name).join('、'); }).catch(() => { S.dialectsShown = false; }); }
-    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, gaze: !!st.gaze, demog: !!st.demog, laya: !!st.laya?.ok };
+    S.caps = { asr: st.speech.asr, tts: st.speech.tts, vad: st.speech.vad, zen: !!st.zen, sherpa: st.sherpa || false, nano: !!st.nano, gaze: !!st.gaze, demog: !!st.demog, laya: !!st.laya?.ok };
     $('#gaze-note').textContent = S.caps.gaze ? '映像は端末の中だけで処理し、保存も送信もしません。5秒こちらを見ると話しはじめます。30秒いない、または1分ほどよそ見か口を閉じたままだと、聞き役に切り替えます。話題の葉を1秒見つめると、その話題を選びます' : '検出モデルがまだ取得されていません。ターミナルで npm install → npm start をやり直してください';
     updateLayaBadge();
+    const on = $('#f-asr option[value=nano]'); on.hidden = on.disabled = !!st.cloud; // 公開先では選べない
     const ae = asrEngine();
-    if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
+    if (!S.on) chip('#c-asr', ae !== 'off', ae === 'speech' ? '聞き取り: ' + st.speech.asr : ae === 'nano' ? '聞き取り: Fun-ASR-Nano (手元のPC)' : ae === 'sherpa' ? '聞き取り: sherpa-onnx ReazonSpeech' : cfg.asr !== 'speech' ? '聞き取り: sherpa-onnx 未取得(npm run vendor:sherpa)' : '聞き取り: なし(文字入力のみ)');
     const eng = engine();
     chip('#c-tts', eng !== 'browser', eng === 'speech' ? '声: ' + st.speech.tts : eng === 'zen' ? '声: ZEN-TTS (' + cfg.zenVoice + ')' : '声: ブラウザ内蔵で代替');
     $('#credit').hidden = eng !== 'zen';

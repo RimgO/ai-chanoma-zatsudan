@@ -41,6 +41,7 @@ http://127.0.0.1:5173 を Chrome で開き、「話しはじめる」を押し�
 | 役割 | 部品 | ライセンス |
 | --- | --- | --- |
 | 聞き取り | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)、ReazonSpeech の日本語モデル | Apache 2.0 |
+| 聞き取り(任意、手元専用) | [Fun-ASR-Nano-2512](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512) と sherpa-onnx-node | Apache 2.0 |
 | 声 | [ZEN-TTS](https://github.com/zenryokukikai/zen-tts) | [独自](https://github.com/zenryokukikai/zen-tts/blob/main/LICENSE.md)。改変・再配布・学習利用は禁止、クレジット表示が必須 |
 | 目線 | [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) | Apache 2.0 |
 | 年代・性別の推定 | [face-api](https://github.com/vladmandic/face-api) | MIT |

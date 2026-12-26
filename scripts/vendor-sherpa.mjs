@@ -8,9 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { download } from './download.mjs';
 
 const VER = process.env.SHERPA_VERSION || '2.0.4';
 const RT = `sherpa-onnx-wasm-${VER}-vad-asr-whisper-tiny-en-silero-vad`;
@@ -28,25 +27,11 @@ const MODEL_FILES = [
   ['joiner-epoch-99-avg-1.int8.onnx', 'transducer-joiner.onnx'],
 ];
 
-async function download(url, out) {
-  if (fs.existsSync(out)) return console.log(`[sherpa] あり  ${path.basename(out)}`);
-  const r = await fetch(url, { redirect: 'follow' });
-  if (!r.ok) throw new Error(`${url} を取得できません(${r.status})`);
-  const total = Number(r.headers.get('content-length')) || 0;
-  console.log(`[sherpa] 取得 ${path.basename(out)}${total ? ` (${(total / 1e6).toFixed(0)}MB)` : ''}…`);
-  let got = 0, last = 0;
-  const src = Readable.fromWeb(r.body);
-  src.on('data', (c) => { got += c.length; const p = total ? Math.floor(got / total * 10) : 0; if (p > last) { last = p; process.stdout.write(`  ${p * 10}%`); } });
-  await pipeline(src, fs.createWriteStream(out + '.part'));
-  if (last) process.stdout.write('\n');
-  fs.renameSync(out + '.part', out);
-}
-
 try {
   fs.mkdirSync(cache, { recursive: true });
   const rtTar = path.join(cache, RT + '.tar.bz2'), modelTar = path.join(cache, MODEL + '.tar.bz2');
-  await download(`${REL}v${VER}/${RT}.tar.bz2`, rtTar);
-  await download(`${REL}asr-models/${MODEL}.tar.bz2`, modelTar);
+  await download(`${REL}v${VER}/${RT}.tar.bz2`, rtTar, 'sherpa');
+  await download(`${REL}asr-models/${MODEL}.tar.bz2`, modelTar, 'sherpa');
 
   console.log('[sherpa] 展開しています…');
   const rtDir = path.join(cache, RT), modelDir = path.join(cache, MODEL);

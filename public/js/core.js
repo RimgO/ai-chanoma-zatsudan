@@ -8,13 +8,13 @@ const RATE = 24000; // speech.cpp の realtime が受け付けるサンプルレ
 const cfg = Object.assign({ scene: 'chashitsu', gaze: false, gazeDebug: false, gazeCal: null, lipGate: true, ageEst: false, genderEst: false, gazeHi: false, wxScene: true, useGeo: false, geo: null, humor: true, face: true, mode: 'talk', asr: 'auto', tts: 'auto', zenVoice: 'marine', dialect: false, name: '', gen: '', place: '', voice: 'ono_anna', model: '', waitEnd: false, nudge: true, aizuchi: false, dict: [] },
   JSON.parse(localStorage.getItem('chanoma') || '{}'));
 // 以前の版で保存された設定を、いまの形に直す
-if (!['auto', 'sherpa', 'speech'].includes(cfg.asr)) cfg.asr = 'auto';
+if (!['auto', 'sherpa', 'nano', 'speech'].includes(cfg.asr)) cfg.asr = 'auto';
 if (!['auto', 'zen', 'speech', 'browser'].includes(cfg.tts)) cfg.tts = 'auto';
 cfg.dialect = !!cfg.dialect; delete cfg.dialectArea;
 if (!Array.isArray(cfg.dict)) cfg.dict = [];
 const saveCfg = () => localStorage.setItem('chanoma', JSON.stringify(cfg)); // このブラウザの中にだけ残る
 const S = {
-  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null, zen: false, sherpa: false, laya: false }, asrMode: 'off',
+  on: false, state: 'idle', caps: { asr: null, tts: null, vad: null, zen: false, sherpa: false, nano: false, laya: false }, asrMode: 'off', asrBusy: 0,
   history: [], turn: null, userSpeaking: false, held: false, pending: [], partial: '',
   heard: [], digested: 0, summary: '', digestAt: 0, digesting: false,
   topics: [], topicsAbort: null, queuedTopic: null,

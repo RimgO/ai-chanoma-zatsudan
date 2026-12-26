@@ -3,6 +3,7 @@
 import { $, S, cfg, note, saveCfg } from './js/core.js';
 import { asrEngine, engine, loadZen } from './js/voice.js';
 import { sherpaModule } from './js/asr-sherpa.js';
+import { loadNano } from './js/asr-nano.js';
 import { setMode } from './js/listen.js';
 import { refreshTopics } from './js/topics.js';
 import { renderDict, updateLayaBadge } from './js/dict.js';
@@ -29,7 +30,8 @@ async function preload() {
   await refreshStatus();
   if (S.demo || S.on) return;
   const jobs = [];
-  if (asrEngine() === 'sherpa') jobs.push(sherpaModule());
+  if (['sherpa', 'nano'].includes(asrEngine())) jobs.push(sherpaModule());
+  if (asrEngine() === 'nano') jobs.push(loadNano());
   if (engine() === 'zen') jobs.push(loadZen());
   if (cfg.gaze) jobs.push(startGaze());
   if (!jobs.length) return;

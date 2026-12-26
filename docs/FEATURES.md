@@ -16,12 +16,13 @@
 | 役割     | 方式                                                                     | 動く場所                  | 向き                                         |
 | -------- | ------------------------------------------------------------------------ | ------------------------- | -------------------------------------------- |
 | 聞き取り | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) + ReazonSpeech(既定) | ブラウザ内(WASM)          | 音声が端末の外に出ない。オンライン公開にも使える |
+| 聞き取り | [Fun-ASR-Nano](https://github.com/modelscope/FunASR) | 手元のPC(別プロセス) | 手元専用。句読点がつく。ReazonSpeech より遅い |
 | 聞き取り | speech.cpp                                                               | 手元のPC(別プロセス)      | ローカル利用。話している途中の文字も出る     |
 | 声       | speech.cpp                                                               | 手元のPC(別プロセス)      | ローカル利用                                 |
 | 声       | [ZEN-TTS](https://github.com/zenryokukikai/zen-tts)                       | ブラウザ内(WebGPU / WASM) | オンライン公開。日本語専用、感情を混ぜられる |
 | 声       | ブラウザ内蔵                                                             | ブラウザ                  | 上が使えないときの代替                       |
 
-- 聞き取りの「自動」は sherpa-onnx を使う。まだ取得していないときだけ speech.cpp に回る。speech.cpp を使いたいときは設定で「speech.cpp」を選ぶ。
+- 聞き取りの「自動」は sherpa-onnx を使う。まだ取得していないときだけ speech.cpp に回る。speech.cpp や Fun-ASR-Nano を使いたいときは、設定で選ぶ。
 - 声の「自動」は speech.cpp → ZEN-TTS → ブラウザ内蔵の順。
 - ZEN-TTS は `npm install` と `npm start` で用意される(`public/vendor/` に実行ファイルが置かれる。モデルは初回利用時に配布元から取得)。取り直すときは `npm run vendor`。
 - ZEN-TTS は npm の依存にしていない(npm 12 は git 依存を既定で拒否するため)。`scripts/vendor.mjs` が配布元のタグを `git clone` してビルドする。`git` が必要。

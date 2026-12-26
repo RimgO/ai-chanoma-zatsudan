@@ -11,6 +11,7 @@
     "prestart": "node scripts/vendor.mjs --if-missing",
     "start": "node server.mjs",
     "vendor:sherpa": "node scripts/vendor-sherpa.mjs",
+    "vendor:nano": "node scripts/vendor-nano.mjs",
     "deploy": "node scripts/firebase-prepare.mjs && firebase deploy --only hosting,functions",
     "lint": "eslint ."
   },

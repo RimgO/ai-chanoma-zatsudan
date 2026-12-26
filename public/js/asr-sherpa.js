@@ -3,6 +3,7 @@ import { RATE, S, err, note } from './core.js';
 import { chip } from './view.js';
 import { onUserSpeechStart, onUserSpeechStop, onUserUtterance } from './asr-events.js';
 import { resample } from './mic.js';
+import { nanoDecode } from './asr-nano.js';
 
 // 配布物の JS は時期によって API が違うため、新旧どちらでも動くようにしている。
 const SH_RATE = 16000;
@@ -109,6 +110,9 @@ function sherpaWithLeadIn(seg) {
 function sherpaDecode(samples) {
   if (samples.length < SH_RATE * 0.25) return onUserUtterance(''); // 0.25秒未満は物音として捨てる
   const copy = new Float32Array(samples);
+  if (S.asrMode === 'nano') nanoDecode(copy, sherpaText); else sherpaText(copy);
+}
+function sherpaText(copy) {
   setTimeout(() => { // 認識は画面を一瞬止めるので、表示の更新を先に通す
     if (!sherpa) return;
     try {

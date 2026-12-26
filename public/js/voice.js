@@ -15,6 +15,7 @@ function engine() {
 function asrEngine() {
   if (cfg.asr === 'speech') return S.caps.asr ? 'speech' : 'off';
   if (cfg.asr === 'sherpa') return S.caps.sherpa ? 'sherpa' : 'off';
+  if (cfg.asr === 'nano' && S.caps.nano && S.caps.sherpa) return 'nano'; // 発話の区切りに sherpa-onnx も使う
   return S.caps.sherpa ? 'sherpa' : S.caps.asr ? 'speech' : 'off'; // 自動: sherpa-onnx を優先し、無ければ speech.cpp
 }
 let zen = null; // { voice, ready: Promise<ZenTts> }

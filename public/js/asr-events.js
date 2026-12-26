@@ -25,7 +25,7 @@ function onUserSpeechStop() {
   nod(false);
   clearTimeout(S.holdTimer); clearTimeout(S.aizuchiTimer);
   if (waitSpeech()) return;
-  if (S.turn) S.resumeTimer = setTimeout(resumeAi, 5000); // 文字起こしが届かなければ続きを話す
+  if (S.turn) S.resumeTimer = setTimeout(() => { if (!S.asrBusy) resumeAi(); }, 5000); // 文字起こしが届かなければ続きを話す
   if (S.pending.length) S.commitTimer = setTimeout(commitPending, 1500);
 }
 function onUserPartial(delta) { if (waitSpeech()) return; S.partial += delta; caption('you', S.partial, true); }
@@ -45,7 +45,7 @@ function onUserUtterance(raw) {
   S.commitTimer = setTimeout(commitPending, 500); // 息継ぎで区切れた発話をまとめる
 }
 async function commitPending() {
-  if (S.userSpeaking || !S.pending.length) return;
+  if (S.userSpeaking || S.asrBusy || !S.pending.length) return; // 文字にしている途中の発話があれば、それを待ってまとめる
   const raw = S.pending.splice(0).join(' ');
   const text = await applyDict(raw);
   if (waitSpeech()) return;

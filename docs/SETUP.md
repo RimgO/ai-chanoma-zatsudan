@@ -38,6 +38,23 @@ npm start
 - 認識はページと同じスレッドで動く。認識にかかった時間はブラウザのコンソールに出る(`[sherpa] …秒の発話を …ms で認識`)。
 - `.cache/sherpa/` は取得後に消してよい(約1GB)。
 
+## Fun-ASR-Nano の用意(任意、手元専用)
+
+句読点つきで文字にする方式。sherpa-onnx + ReazonSpeech を用意したあとに、次を実行する。
+
+```sh
+npm run vendor:nano       # 実行部品とモデルを models/nano/ に取得する(取得 約842MB、展開後 約1.0GB)
+npm start
+```
+
+- 設定の「聞き取りの方式」で「Fun-ASR-Nano」を選ぶ。「自動」では使わない。
+- 発話の区切りはブラウザ内の sherpa-onnx が見つけ、文字にする部分だけを `server.mjs` が立ち上げる別プロセス(`lib/nano-worker.mjs`)で行う。
+- メモリを約1.8GB使う。30分使わないと、そのプロセスは終わる(次に使うときに読み込み直す)。
+- 認識は ReazonSpeech より遅い。かかった時間はブラウザのコンソールに出る(`[nano] …`)。
+- 使えないときは、自動で ReazonSpeech に切り替わる。
+- `models/` は `public/` の外にあり、Git にも Firebase にも載らない。
+- やめるときは、設定を戻して `models/nano/` を消す。
+
 ## 環境変数
 
 | 変数 | 既定 | 用途 |

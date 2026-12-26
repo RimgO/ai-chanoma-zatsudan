@@ -3,6 +3,7 @@ node_modules/
 .env
 public/vendor/
 .cache/
+models/
 
 # Firebase
 functions/server.mjs

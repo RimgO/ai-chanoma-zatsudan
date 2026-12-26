@@ -13,6 +13,7 @@ import { handleDigest } from './lib/digest.mjs';
 import { handleTopics } from './lib/topics.mjs';
 import { proxySpeech, proxySpeechWs, speechInfo } from './lib/speech.mjs';
 import { handleFixTranscript, layaInfo } from './lib/dict.mjs';
+import { handleNano, nanoReady } from './lib/nano.mjs';
 import { handleDictImport } from './lib/dict-import.mjs';
 import { LLM_PATHS, openToday, overLimit, passOk } from './lib/access.mjs';
 import { DIALECT_TABLES } from './lib/dialect.mjs';
@@ -39,7 +40,7 @@ export async function handle(req, res) {
       const zen = fs.existsSync(path.join(PUBLIC, 'vendor', 'zen-tts', 'dist', 'index.js'));
       const sherpaDir = path.join(PUBLIC, 'vendor', 'sherpa-ja');
       const sherpa = fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-wasm-main-vad-asr.js')) && { onlineStream: fs.existsSync(path.join(sherpaDir, 'sherpa-onnx-online-stream.js')) };
-      return json(res, 200, { speech, llm, laya, zen, sherpa, demog: fs.existsSync(path.join(PUBLIC, 'vendor', 'face-api', 'model', 'age_gender_model.bin')), gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE , needPass: !!PASS && !openToday(), passOk: passOk(req), openToday: openToday() });
+      return json(res, 200, { speech, llm, laya, zen, sherpa, nano: nanoReady(), demog: fs.existsSync(path.join(PUBLIC, 'vendor', 'face-api', 'model', 'age_gender_model.bin')), gaze: fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'face_landmarker.task')) && fs.existsSync(path.join(PUBLIC, 'vendor', 'mediapipe', 'vision_bundle.mjs')), defaultPlace: DEFAULT_PLACE , needPass: !!PASS && !openToday(), passOk: passOk(req), openToday: openToday() });
     }
     if (url.pathname === '/api/context') return json(res, 200, await context(url.searchParams.get('place')));
     if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
@@ -48,6 +49,7 @@ export async function handle(req, res) {
     if (url.pathname === '/api/topics' && req.method === 'POST') return await handleTopics(req, res);
     if (url.pathname === '/api/fix-transcript' && req.method === 'POST') return await handleFixTranscript(req, res);
     if (url.pathname === '/api/dict/import' && req.method === 'POST') return await handleDictImport(req, res, url.searchParams.get('name') || '');
+    if (url.pathname === '/api/asr/nano') return await handleNano(req, res);
     if (url.pathname.startsWith('/speech/')) return await proxySpeech(req, res, url.pathname.slice('/speech'.length) + url.search);
     const file = path.normalize(path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));
     if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: 'not found' });

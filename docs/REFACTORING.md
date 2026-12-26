@@ -30,3 +30,4 @@ python3 tools/refactor/ui.py . /tmp/ui.json && python3 tools/refactor/uidiff.py 
 
 - サーバーから、方言の「しっかり使う」(`level: 'strong'`)と地域の直接指定(`area`)を外した。画面からは使っていなかった。基準の記録 `chat-dialect-strong` は、方言を使わない応答に取り直した。
 - 設定「口が動いていないときは聞き取らない」(`lipGate`)の既定をオンにした。基準の記録 `ui.json` を取り直した。
+- 聞き取りに Fun-ASR-Nano(手元専用)を加えた。`/api/status` の `nano` と、設定の選択肢が増えたぶん、基準の記録を取り直した。`nano` は、モデルを用意したPCでは `true` になる。

@@ -100,13 +100,13 @@ sherpa-onnx + ReazonSpeech(聞き取りの既定):
 - 発話検出(silero VAD)で区切り、話し終えてから文字を確定する。途中経過の文字は出ない。割り込みは発話検出で反応する。
 - 発話検出が話し始めを取りこぼすため、検出区間の手前0.6秒を足してから認識する。
 - 実行ファイルとモデルは `npm run vendor:sherpa` で GitHub の公式リリースから取得する(ブラウザが読み込むのは約185MB)。
-- 聞き取りの「自動」は sherpa-onnx を使い、未取得のときだけ speech.cpp に回る。設定で speech.cpp に切り替えられる。
+- 聞き取りの「自動」は sherpa-onnx を使い、未取得のときだけ speech.cpp に回る。設定で speech.cpp や Fun-ASR-Nano(手元専用。用意は [SETUP.md](SETUP.md))に切り替えられる。
 
 設定で切り替えられる組み合わせ:
 
 | 役割 | 手元 | オンライン |
 | --- | --- | --- |
-| 聞き取り | sherpa-onnx + ReazonSpeech(既定)または speech.cpp | sherpa-onnx + ReazonSpeech |
+| 聞き取り | sherpa-onnx + ReazonSpeech(既定)、Fun-ASR-Nano、speech.cpp のどれか | sherpa-onnx + ReazonSpeech |
 | 声 | speech.cpp | ZEN-TTS |
 | LLM | Ollama、Anthropic API、Gemini API | Gemini API(中継サーバー経由) |
 | 中継サーバー | `node server.mjs` | Cloud Functions(Blaze プラン) |
@@ -164,6 +164,7 @@ sherpa-onnx + ReazonSpeech(聞き取りの既定):
 | `POST /api/fix-transcript` | 文字起こし修正用。発話・辞書・直近履歴を受け、即時置換と任意の Laya (`/v1/systemone`) 文脈判定の結果を返す |
 | `POST /api/dict/import` | 辞書インポート用。CSV(UTF-8 / Shift_JIS)または XLSX ファイル本体を受け取り、辞書エントリ配列を JSON で返す |
 | `POST /api/digest` | 聞き役モード用。前回の要約と新しい発言を受け、要約とネタ3件を JSON で返す |
+| `/api/asr/nano` | GET で Fun-ASR-Nano を読み込み、POST で 16kHz の音声(Float32)を文字にする。公開先では使えない |
 | `/speech/*` | speech.cpp への中継(HTTP と WebSocket)。切断すると合成も止まる |
 
 ## 人格とプロンプト設計

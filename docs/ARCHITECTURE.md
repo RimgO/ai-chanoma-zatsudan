@@ -30,6 +30,7 @@
 | `chat.mjs` / `digest.mjs` / `topics.mjs` | 返事 / 要約と次のネタ / 話題の候補 |
 | `dict.mjs` / `dict-import.mjs` | 辞書による修正 / CSV・XLSX の取り込み |
 | `speech.mjs` | speech.cpp への中継(HTTP と WebSocket) |
+| `nano.mjs` / `nano-worker.mjs` | Fun-ASR-Nano(手元専用)の窓口 / 実際に文字にする別プロセス |
 
 ## 画面
 
@@ -40,7 +41,7 @@
 | 土台 | `core.js`(設定 `cfg`、状態 `S`、記録)、`view.js`(顔・字幕・札)、`status.js`、`settings.js`、`pass.js` |
 | 会話 | `session.js`(開始と終了)、`turn.js`(1ターン)、`prompts.js`、`name.js`、`aizuchi.js` |
 | 声 | `voice.js`(方式選びと合成)、`audio.js`(再生と割り込み) |
-| 聞き取り | `mic.js` → `asr-sherpa.js` または `asr-speech.js` → `asr-events.js` |
+| 聞き取り | `mic.js` → `asr-sherpa.js`(`asr-nano.js` を選ぶと、文字にする部分だけ手元のサーバーへ)または `asr-speech.js` → `asr-events.js` |
 | モード | `topics.js`(話し相手の話題の候補)、`listen.js`(聞き役の要約) |
 | カメラ | `gaze-read.js`(値を読む)→ `gaze-point.js`(見ている位置)→ `gaze.js`(在席の判定)、`calibrate.js`、`demog.js` |
 | そのほか | `weather.js`、`dict.js`、`dict-select.js`、`demo.js` |
@@ -56,7 +57,7 @@
 | 情報 | 行き先 |
 | --- | --- |
 | カメラの映像 | 端末の中だけ。保存しない |
-| マイクの音 | sherpa-onnx では端末の中だけ。speech.cpp を選ぶと、そのプログラム(既定は手元のPC)へ送る |
+| マイクの音 | sherpa-onnx では端末の中だけ。Fun-ASR-Nano では手元のサーバーへ送る(同じPCの中。保存しない)。speech.cpp を選ぶと、そのプログラム(既定は手元のPC)へ送る |
 | 文字になった発言、直近の会話、呼び名、世代、辞書 | サーバーを通って LLM へ。サーバーには保存しない |
 | 年代・性別の推定の結果(設定でオンのとき) | 「50代」のような手がかりだけを、サーバーを通って LLM へ。映像は送らない |
 | 天気の場所(地名、または約1km単位に丸めた現在地) | サーバーを通って天気と地名のサービスへ |

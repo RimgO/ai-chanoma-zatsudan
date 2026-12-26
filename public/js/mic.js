@@ -39,7 +39,7 @@ function onMicFrame(f32) {
   if (S.asrMode === 'realtime' && S.ws?.readyState === 1) {
     S.ws.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: btoa(String.fromCharCode(...new Uint8Array(i16.buffer))) }));
   } else if (S.asrMode === 'http') clientVad(i16, rms);
-  else if (S.asrMode === 'sherpa') sherpaFeed(f32);
+  else if (S.asrMode === 'sherpa' || S.asrMode === 'nano') sherpaFeed(f32);
 }
 
 export { onMicFrame, resample, startMic, stopMic };
